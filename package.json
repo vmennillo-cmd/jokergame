@@ -1,0 +1,9 @@
+{
+  "name": "jokergame",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Giochi 3D da browser con Joker, ambientati a Caserta",
+  "scripts": {
+    "start": "node serve.js"
+  }
+}

@@ -7,6 +7,9 @@ Cinque giochi con lo stesso Joker, gli stessi comandi e la stessa città. Fatti:
 
 Regola: prima tutti i giochi in versione semplice, poi la rifinitura tutta insieme.
 
+## Avvio in locale
+`npm start` (oppure `node serve.js [cartella] [porta]`) e apri http://localhost:8000. Python non è installato su questo PC: usare Node.
+
 ## Convenzioni del codice
 - Moduli ES senza build. Ogni gioco è una cartella con `index.html`; importa da `../../shared/`.
 - `createJoker()` in `shared/joker.js`: `joker.update(dt, { speed, sit, turn, pant, calm, ears })`, `joker.group`, `joker.head`. Il renderer deve avere `antialias: true`.

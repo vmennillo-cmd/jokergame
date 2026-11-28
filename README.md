@@ -4,11 +4,13 @@ Giochi 3D da browser con Joker, il cane di Vincenzo, ambientati a Caserta. Three
 
 ## Avvio in locale
 
+Serve Node.js (nessuna dipendenza da installare):
+
 ```bash
-python3 -m http.server 8000
+npm start
 ```
 
-Poi apri http://localhost:8000 . Serve un server perché i giochi caricano moduli JavaScript.
+oppure `node serve.js`. Poi apri http://localhost:8000 . Serve un server perché i giochi caricano moduli JavaScript. Per un'altra porta: `node serve.js . 8080`.
 
 ## Struttura
 
@@ -18,6 +20,7 @@ Poi apri http://localhost:8000 . Serve un server perché i giochi caricano modul
 - `games/passeggiata/` — gioco 2: passeggiata libera sulla pista ciclabile Caserta est – Macrico. `city.js` contiene la città già elaborata.
 - `modello/` — anteprima di Joker con confronto foto e cursori del muso.
 - `data/` — dati grezzi OpenStreetMap da cui è stata ricavata `city.js`.
+- `serve.js` — server statico per l'avvio in locale (`npm start`).
 
 ## Stato e prossimi passi
 
