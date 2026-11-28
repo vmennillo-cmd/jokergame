@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Joker 3D</title>
+<style>
+  :root { --ink:#22302a; --ink2:#2c3d35; --paper:#fffdf7; --glass:rgba(255,253,247,.9); --accent:#2d6f9e; --line:rgba(34,48,42,.18);
+    --l:0px; --r:0px; --t:0px; --b:0px; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#bfe0ee; color:var(--ink);
+    font-family:"Avenir Next","Segoe UI",system-ui,sans-serif; -webkit-tap-highlight-color:transparent; }
+  #view { position:fixed; left:var(--l); right:var(--r); top:var(--t); bottom:var(--b); }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+  header { position:fixed; left:calc(var(--l) + 16px); top:calc(var(--t) + 12px); pointer-events:none; }
+  h1 { margin:0; font-size:28px; letter-spacing:.02em; }
+  header p { margin:2px 0 0; font-size:13px; color:var(--ink2); }
+  h2 { margin:0; font-size:17px; }
+  h3 { margin:16px 0 2px; font-size:13px; font-weight:700; color:var(--ink2); }
+  button { font:inherit; font-size:14px; font-weight:600; color:var(--ink); background:transparent; border:0;
+    padding:10px 14px; border-radius:11px; cursor:pointer; min-height:44px; white-space:nowrap; }
+  button[aria-pressed="true"] { background:var(--accent); color:#fff; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .s { display:none; }
+  body.cmp .hint, body.adj .hint { display:none; }
+
+  /* barra delle animazioni e pulsanti in alto: stanno dentro l'area del 3D */
+  .bar { position:fixed; left:var(--l); right:var(--r); margin-inline:auto; width:max-content; bottom:calc(var(--b) + max(14px, env(safe-area-inset-bottom)));
+    display:flex; gap:6px; padding:6px; background:var(--glass); border:1px solid var(--line); border-radius:16px;
+    backdrop-filter:blur(8px); max-width:calc(100vw - var(--l) - var(--r) - 20px); flex-wrap:wrap; justify-content:center; }
+  .sep { width:1px; background:var(--line); margin:6px 2px; }
+  .top { position:fixed; right:calc(var(--r) + 12px); top:calc(var(--t) + 10px); display:flex; gap:6px; }
+  .top button { background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(8px); }
+  .top button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); }
+
+  /* pannelli */
+  .panel { position:fixed; background:var(--paper); z-index:3; display:flex; flex-direction:column; }
+  .panel[hidden] { display:none; }
+  .phead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .x, .ghost { border:1px solid var(--line); background:var(--paper); }
+  .solid { background:var(--accent); color:#fff; }
+  .note { margin:0; font-size:13px; line-height:1.45; color:var(--ink2); }
+
+  #cmp figure { margin:0; border-radius:12px; overflow:hidden; background:#e9e4d8; min-height:0; }
+  #cmp figure button { display:block; width:100%; height:100%; padding:0; border-radius:0; min-height:0; }
+  #cmpImg { display:block; width:100%; height:auto; max-height:56vh; object-fit:contain; }
+  .thumbs { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .thumbs button { aspect-ratio:1; min-height:0; padding:0; border-radius:10px; overflow:hidden; border:3px solid var(--paper); }
+  .thumbs button[aria-pressed="true"] { border-color:var(--accent); }
+  .thumbs img { display:block; width:100%; height:100%; object-fit:cover; }
+
+  #adj .phead { padding:14px 16px 8px; }
+  #adj .scroll { flex:1; min-height:0; overflow:auto; padding:0 16px 14px; overscroll-behavior:contain; }
+  .row { padding:8px 0 0; }
+  .nm { font-size:14px; font-weight:600; }
+  .rg { display:grid; grid-template-columns:62px 1fr 62px; align-items:center; gap:8px; font-size:13px; color:var(--ink2); }
+  .rg > span:last-child { text-align:right; }
+  .trk { position:relative; display:block; }
+  .trk::before { content:""; position:absolute; left:50%; top:50%; width:2px; height:20px; transform:translate(-50%,-50%); background:var(--line); }
+  .rg input { position:relative; display:block; width:100%; height:32px; margin:0; accent-color:var(--accent); cursor:pointer; background:transparent; }
+  #code { display:block; width:100%; margin-top:16px; padding:8px 10px; font:inherit; font-size:13px; line-height:1.4; color:var(--ink);
+    background:#f3efe4; border:1px solid var(--line); border-radius:10px; resize:none; }
+  .foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 16px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+  #copied { font-size:13px; color:var(--ink2); }
+
+  /* pannelli affiancati: schermi larghi e telefoni in orizzontale */
+  @media (min-width:861px), (orientation:landscape) and (min-width:560px) {
+    body.cmp { --l:clamp(260px,30vw,380px); } body.adj { --r:clamp(250px,27vw,340px); }
+    #cmp { left:0; top:0; bottom:0; width:var(--l); border-right:1px solid var(--line); padding:14px 16px; gap:12px; overflow:auto; }
+    #cmp figure, #cmp .thumbs { flex:none; }
+    #adj { right:0; top:0; bottom:0; width:var(--r); border-left:1px solid var(--line); }
+  }
+  /* pannelli impilati: telefoni in verticale (foto sopra, cursori sotto) */
+  @media (max-width:559px), (max-width:860px) and (orientation:portrait) {
+    body.cmp { --t:38vh; } body.adj { --b:44vh; } body.cmp.adj { --t:30vh; --b:40vh; }
+    #cmp { left:0; right:0; top:0; height:var(--t); border-bottom:1px solid var(--line); padding:8px 10px; gap:6px; }
+    #cmp h2, #cmp .note, #same { display:none; }
+    #cmp .phead { position:absolute; right:10px; top:8px; z-index:1; }
+    #cmp figure { flex:1; }
+    #cmpImg { height:100%; max-height:none; }
+    .thumbs { display:flex; overflow-x:auto; overscroll-behavior:contain; scrollbar-width:none; padding-right:64px; }
+    .thumbs button { flex:none; width:48px; height:48px; }
+    #adj { left:0; right:0; bottom:0; height:var(--b); border-top:1px solid var(--line); }
+    #adj .phead { padding:8px 12px 2px 16px; }
+    #adj .intro { display:none; }
+    body.adj .bar { display:none; }
+  }
+  @supports (height:1dvh) { @media (max-width:559px), (max-width:860px) and (orientation:portrait) { body.cmp { --t:38dvh; } body.adj { --b:44dvh; } body.cmp.adj { --t:30dvh; --b:40dvh; } } }
+  /* quando l'area del 3D è stretta: etichette corte e barra compatta */
+  body.narrow .bar { gap:2px; padding:5px; flex-wrap:nowrap; } body.narrow .bar button { font-size:13px; padding:10px 7px; }
+  body.narrow .sep, body.narrow .hint, body.narrow .l { display:none; } body.narrow .s { display:inline; }
+  #err { position:fixed; inset:0; display:none; place-items:center; padding:24px; text-align:center; background:#bfe0ee; z-index:9; }
+</style>
+</head>
+<body>
+<div id="view"><canvas id="c"></canvas></div>
+<header><h1>Joker</h1><p>Modello 3D animato<span class="hint"> · trascina per ruotare, rotella per lo zoom</span></p></header>
+
+<div class="top">
+  <button id="cmpBtn" aria-pressed="false" aria-controls="cmp"><span class="l">Confronta con le foto</span><span class="s">Foto</span></button>
+  <button id="adjBtn" aria-pressed="false" aria-controls="adj"><span class="l">Regola il muso</span><span class="s">Regola</span></button>
+</div>
+
+<aside id="cmp" class="panel" aria-label="Confronto con le foto vere" hidden>
+  <div class="phead"><h2>Foto vere di Joker</h2><button class="x" data-close="cmp" aria-label="Chiudi il confronto con le foto">Chiudi</button></div>
+  <figure><button id="again" aria-label="Rimetti il modello nella stessa angolazione della foto"><img id="cmpImg" src="./foto/fronte.jpg" alt="Foto di Joker: di fronte" loading="lazy" decoding="async"></button></figure>
+  <div class="thumbs" role="group" aria-label="Scegli la foto"></div>
+  <p class="note">Il modello qui a fianco è girato dalla stessa parte della foto. Puoi ruotarlo quanto vuoi: per tornare qui tocca la foto.</p>
+  <button id="same" class="ghost">Stessa angolazione</button>
+</aside>
+
+<aside id="adj" class="panel" aria-label="Regola il muso" hidden>
+  <div class="phead"><h2>Regola il muso</h2><button class="x" data-close="adj" aria-label="Chiudi le regolazioni">Chiudi</button></div>
+  <div class="scroll">
+    <p class="note intro">Sposta i cursori finché ti sembra lui. Poi premi «Copia valori» e incollali in chat: li rendo definitivi nel modello.</p>
+    <div id="rows"></div>
+    <textarea id="code" rows="3" readonly aria-label="Valori da incollare in chat"></textarea>
+  </div>
+  <div class="foot">
+    <button id="reset" class="ghost">Azzera</button>
+    <button id="copy" class="solid">Copia valori</button>
+    <span id="copied" role="status" aria-live="polite"></span>
+  </div>
+</aside>
+
+<div class="bar" role="toolbar" aria-label="Animazioni">
+  <button data-s="idle" aria-pressed="true">Fermo</button>
+  <button data-s="walk" aria-pressed="false">Cammina</button>
+  <button data-s="run" aria-pressed="false">Corri</button>
+  <button data-s="sit" aria-pressed="false">Seduto</button>
+  <span class="sep"></span>
+  <button id="har" aria-pressed="true">Pettorina</button>
+  <button id="close" aria-pressed="false" aria-label="Primo piano del muso"><span class="l">Primo piano</span><span class="s">Muso</span></button>
+</div>
+<div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
+
+<script type="module">
+import * as THREE from '../shared/three.module.min.js';
+import { createJoker } from '../shared/joker.js';
+
+const $ = (id) => document.getElementById(id);
+const view = $('view'), canvas = $('c');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (e) { $('err').style.display = 'grid'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xbfe0ee);
+scene.fog = new THREE.Fog(0xbfe0ee, 9, 24);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 60);
+
+scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x8a9a6a, 1.25));
+const sun = new THREE.DirectionalLight(0xfff1d8, 2.0);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 0.5, far: 12 });
+sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.01;
+scene.add(sun, sun.target);
+
+// prato
+const ground = new THREE.Mesh(new THREE.CircleGeometry(26, 48), new THREE.MeshStandardMaterial({ color: 0x8dbb6a, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+{
+  const n = 900, g = new THREE.ConeGeometry(0.02, 0.07, 3), m = new THREE.MeshStandardMaterial({ color: 0x6fa552, roughness: 1, flatShading: true });
+  const im = new THREE.InstancedMesh(g, m, n), d = new THREE.Object3D();
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 13;
+    d.position.set(Math.cos(a) * r, 0.03, Math.sin(a) * r); d.rotation.set((rnd() - .5) * .5, rnd() * 6, (rnd() - .5) * .5);
+    const k = 0.6 + rnd() * 1.2; d.scale.set(k, k, k); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+  }
+  scene.add(im);
+}
+
+// sui telefoni meno potenti il pelo è un po' meno fitto, per restare fluido
+const lowEnd = matchMedia('(pointer: coarse)').matches && (navigator.hardwareConcurrency || 4) <= 4;
+const joker = createJoker({ detail: lowEnd ? 0.7 : 1 });
+scene.add(joker.group);
+
+// ---------------- stato ----------------
+const SPEED = { idle: 0, sit: 0, walk: 1.25, run: 5.2 }, RADIUS = { walk: 1.7, run: 3.4 };
+let state = 'idle', ang = 0, heading = 0;
+const pos = new THREE.Vector3(), camT = new THREE.Vector3(0, 0.34, 0), camOff = new THREE.Vector3(0, 0.34, 0), tgt = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+const orbit = { th: 0.85, ph: 1.28, r: innerWidth < innerHeight ? 2.2 : 1.75, rc: 0.62, rf: 0.5 };
+let close = false, rNow = orbit.r;
+// confronto con le foto: punto del cane da inquadrare, bocca e testa ferma come nello scatto
+let focus = null, aim = null, pantOv = null, earsOv = 0, calm = false, zoomed = false;
+
+const stateBtns = [...document.querySelectorAll('button[data-s]')];
+function showState(s) { state = s; stateBtns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.s === s))); }
+function leavePhotoView() { focus = null; aim = null; pantOv = null; earsOv = 0; calm = false; }
+stateBtns.forEach((b) => b.addEventListener('click', () => { leavePhotoView(); showState(b.dataset.s); }));
+const har = $('har');
+har.addEventListener('click', () => { const on = har.getAttribute('aria-pressed') !== 'true'; har.setAttribute('aria-pressed', String(on)); joker.setHarness(on); });
+const closeBtn = $('close');
+function setClose(v) { close = v; closeBtn.setAttribute('aria-pressed', String(v)); }
+closeBtn.addEventListener('click', () => { leavePhotoView(); setClose(!close); });
+
+// ---------------- orbita ----------------
+const pts = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; aim = null; });
+canvas.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1) { orbit.th -= dx * 0.008; orbit.ph = Math.min(1.52, Math.max(0.25, orbit.ph - dy * 0.006)); }
+  else if (pts.size === 2) {
+    const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoom(pinch / d); pinch = d;
+  }
+});
+const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+const zoom = (f) => {
+  if (focus) { orbit.rf = lim(orbit.rf * f, 0.25, 4); zoomed = true; } else if (close) orbit.rc = lim(orbit.rc * f, 0.3, 1.5); else orbit.r = lim(orbit.r * f, 0.7, 6);
+};
+const up = (e) => { pts.delete(e.pointerId); pinch = 0; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+
+function resize() {
+  const w = Math.max(1, view.clientWidth), h = Math.max(1, view.clientHeight); renderer.setSize(w, h, false);
+  document.body.classList.toggle('narrow', w < 540);
+  camera.aspect = w / h; camera.fov = w < h ? 50 : 38; camera.updateProjectionMatrix();
+  if (focus && !zoomed) orbit.rf = frameDist(photo.size);      // il confronto tiene la stessa inquadratura anche se la vista cambia forma
+}
+new ResizeObserver(resize).observe(view); resize();
+
+let fix = null, hookPant = null;
+function step(dt, draw = true) {
+  const sp = SPEED[state];
+  if (sp > 0) {
+    const R = RADIUS[state];
+    ang += (sp / R) * dt;
+    const tx = Math.sin(ang) * R, tz = Math.cos(ang) * R;
+    pos.x += (tx - pos.x) * Math.min(1, dt * 6); pos.z += (tz - pos.z) * Math.min(1, dt * 6);
+    heading = ang + Math.PI / 2;
+  }
+  joker.group.position.copy(pos); joker.group.rotation.y = heading;
+  joker.update(dt, { speed: sp, sit: state === 'sit', turn: sp > 0 ? 0.35 : 0, pant: hookPant ?? pantOv, calm, ears: earsOv });
+  // la camera segue il cane senza ritardo; in primo piano punta alla testa, nel confronto al punto della foto
+  if (focus) tgt.fromArray(focus).applyAxisAngle(UP, heading);
+  else if (close) { joker.head.getWorldPosition(tgt).sub(pos); tgt.y -= 0.005; }
+  else tgt.set(0, state === 'sit' ? 0.3 : 0.34, 0);
+  const k = 1 - Math.exp(-dt * 7);
+  if (aim) {
+    orbit.th += Math.atan2(Math.sin(aim.th - orbit.th), Math.cos(aim.th - orbit.th)) * k; orbit.ph += (aim.ph - orbit.ph) * k;
+  }
+  camOff.lerp(tgt, k); rNow += ((focus ? orbit.rf : close ? orbit.rc : orbit.r) - rNow) * k;
+  camT.copy(pos).add(camOff);
+  let rr = rNow;
+  if (fix) { camT.set(fix[0], fix[1], fix[2]).applyAxisAngle(UP, heading).add(pos); rr = orbit.r; }
+  const sinp = Math.sin(orbit.ph);
+  camera.position.set(camT.x + rr * sinp * Math.sin(orbit.th), Math.max(0.06, camT.y + rr * Math.cos(orbit.ph)), camT.z + rr * sinp * Math.cos(orbit.th));
+  camera.lookAt(camT);
+  sun.position.set(pos.x + 2.2, 4.2, pos.z + 1.6); sun.target.position.copy(pos);
+  if (draw) renderer.render(scene, camera);
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---------------- confronto con le foto ----------------
+// th = da che parte guardo il cane (0 = di fronte), ph = quanto dall'alto, r = distanza, fix = punto inquadrato
+const PHOTOS = [
+  { id: 'fronte', label: 'Di fronte', th: 0.04, ph: 0.88, size: 0.28, fix: [0, 0.55, 0.37], pant: 0, ears: 0 },
+  { id: 'alto', label: "Dall'alto", th: 0.62, ph: 0.72, size: 0.3, fix: [0, 0.55, 0.36], pant: 0, ears: 1 },
+  { id: 'trequarti', label: 'Tre quarti', th: 1.1, ph: 1.48, size: 0.33, fix: [0, 0.525, 0.33], pant: 0, ears: 1 },
+  { id: 'lato', label: 'Di lato', th: -1.25, ph: 1.4, size: 0.4, fix: [0, 0.5, 0.3], pant: 0, ears: 1 },
+  { id: 'profilo', label: 'Profilo', th: 1.42, ph: 1.12, size: 0.38, fix: [0, 0.5, 0.3], pant: 0, ears: 1 },
+  { id: 'lingua', label: 'Lingua fuori', th: 0.72, ph: 1.22, size: 0.42, fix: [0, 0.52, 0.31], pant: 1, ears: 0 },
+  { id: 'corpo', label: 'In piedi', th: -1.7, ph: 1.05, size: 0.98, fix: [0, 0.36, 0.04], pant: 0, ears: 0 },
+  { id: 'seduto', label: 'Seduto', th: 1.35, ph: 1.05, size: 0.86, fix: [0, 0.35, 0.03], pant: 0, ears: 1, state: 'sit' },
+];
+const frameDist = (size) => size / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect));
+const cmpBtn = $('cmpBtn'), adjBtn = $('adjBtn'), cmpImg = $('cmpImg'), thumbs = document.querySelector('.thumbs');
+let photo = PHOTOS[0], thumbBtns = [];
+function sameAngle() {
+  showState(photo.state || 'idle'); focus = photo.fix; pantOv = photo.pant; earsOv = photo.ears; calm = true;
+  aim = { th: heading + photo.th, ph: photo.ph }; orbit.rf = frameDist(photo.size); zoomed = false;
+}
+function showPhoto(p) {
+  photo = p; cmpImg.src = `./foto/${p.id}.jpg`; cmpImg.alt = `Foto di Joker: ${p.label.toLowerCase()}`;
+  thumbBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(PHOTOS[i] === p)));
+  sameAngle();
+}
+function openPanel(name, on) {
+  // su uno schermo basso e largo (telefono in orizzontale) sta aperto un pannello alla volta, o il 3D sparisce
+  if (on && innerWidth > innerHeight && innerWidth < 900) { const other = name === 'cmp' ? 'adj' : 'cmp'; if (document.body.classList.contains(other)) openPanel(other, false); }
+  document.body.classList.toggle(name, on); $(name).hidden = !on;
+  (name === 'cmp' ? cmpBtn : adjBtn).setAttribute('aria-pressed', String(on));
+  if (name === 'cmp') {
+    if (on) {
+      if (!thumbBtns.length) thumbBtns = PHOTOS.map((p) => {
+        const b = document.createElement('button'), im = document.createElement('img');
+        b.setAttribute('aria-label', `Foto: ${p.label.toLowerCase()}`); b.title = p.label; im.src = `./foto/${p.id}.jpg`; im.alt = '';
+        b.append(im); b.addEventListener('click', () => showPhoto(p)); thumbs.append(b); return b;
+      });
+      showPhoto(photo);
+    } else leavePhotoView();
+  } else if (on && !focus) {                           // regolando il muso conviene guardarlo da vicino, fermo e di tre quarti
+    showState('idle'); setClose(true); orbit.rc = Math.min(orbit.rc, 0.5); aim = { th: heading + 0.6, ph: 1.32 };
+  }
+}
+cmpBtn.addEventListener('click', () => openPanel('cmp', !document.body.classList.contains('cmp')));
+adjBtn.addEventListener('click', () => openPanel('adj', !document.body.classList.contains('adj')));
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => openPanel(b.dataset.close, false)));
+$('again').addEventListener('click', sameAngle); $('same').addEventListener('click', sameAngle);
+
+// ---------------- regolazioni ----------------
+// [chiave, cosa, parola a sinistra, parola a destra, come lo scrivo nei valori da copiare]
+const GROUPS = [
+  ['Forma', [
+    ['muzzleLen', 'Muso', 'corto', 'lungo', 'muso lungo'], ['muzzleWide', 'Muso', 'stretto', 'largo', 'muso largo'],
+    ['headWide', 'Testa', 'stretta', 'larga', 'testa larga'], ['eyeGap', 'Occhi', 'vicini', 'distanti', 'occhi distanti'],
+    ['eyeSize', 'Occhi', 'piccoli', 'grandi', 'occhi grandi'], ['earSize', 'Orecchie', 'piccole', 'grandi', 'orecchie grandi'],
+    ['earTilt', 'Orecchie', 'dritte', 'aperte', 'orecchie aperte'], ['noseSize', 'Naso', 'piccolo', 'grande', 'naso grande']]],
+  ['Pelo del viso', [
+    ['beard', 'Barba e baffi', 'corti', 'lunghi', 'barba lunga'], ['tuft', 'Ciuffo e sopracciglia', 'corti', 'lunghi', 'ciuffo lungo']]],
+  ['Colori', [
+    ['light', 'Muso', 'scuro', 'chiaro', 'muso chiaro'], ['tint', 'Mantello', 'scuro', 'chiaro', 'pelo chiaro'],
+    ['warm', 'Mantello', 'grigio', 'rossiccio', 'pelo rossiccio']]],
+];
+const ALL = GROUPS.flatMap((g) => g[1]), KEY = 'joker.regola.v5';
+const vals = Object.fromEntries(ALL.map((s) => [s[0], 0])), inputs = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  for (const k in vals) if (Number.isFinite(saved[k])) vals[k] = lim(Math.round(saved[k]), -10, 10);
+} catch (e) { /* senza memoria del browser si riparte da zero */ }
+const codeEl = $('code'), copied = $('copied');
+const code = () => {
+  const parts = ALL.filter((s) => vals[s[0]]).map((s) => `${s[4]} ${vals[s[0]] > 0 ? '+' : '-'}${Math.abs(vals[s[0]])}`);
+  return 'Valori Joker: ' + (parts.length ? parts.join(', ') : 'tutto a zero');
+};
+function applyTint() { joker.setTint(1 + 0.03 * vals.tint, vals.warm / 10); }
+function applyFace() { const f = {}; for (const [k] of ALL) if (k !== 'tint' && k !== 'warm') f[k] = vals[k] / 10; joker.setFace(f); }
+let faceTimer = 0;
+function changed(k) {
+  if (k === 'tint' || k === 'warm') applyTint(); else { clearTimeout(faceTimer); faceTimer = setTimeout(applyFace, 50); }
+  codeEl.value = code(); copied.textContent = '';
+  try { localStorage.setItem(KEY, JSON.stringify(vals)); } catch (e) { /* va bene lo stesso */ }
+}
+{
+  const rows = $('rows');
+  for (const [title, list] of GROUPS) {
+    const h = document.createElement('h3'); h.textContent = title; rows.append(h);
+    for (const [k, name, lo, hi] of list) {
+      const row = document.createElement('div'); row.className = 'row';
+      row.innerHTML = `<div class="nm">${name}</div><div class="rg"><span>${lo}</span><span class="trk"><input type="range" min="-10" max="10" step="1" aria-label="${name}: da ${lo} a ${hi}"></span><span>${hi}</span></div>`;
+      const inp = row.querySelector('input'); inp.value = vals[k]; inputs[k] = inp;
+      inp.addEventListener('input', () => { vals[k] = Number(inp.value); changed(k); });
+      rows.append(row);
+    }
+  }
+  codeEl.value = code();
+  if (ALL.some((s) => vals[s[0]])) { applyTint(); applyFace(); }
+}
+$('reset').addEventListener('click', () => {
+  for (const k in vals) { vals[k] = 0; inputs[k].value = 0; }
+  applyTint(); applyFace(); changed('tint');
+});
+$('copy').addEventListener('click', async () => {
+  const text = code(); codeEl.value = text;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch (e) { try { codeEl.focus(); codeEl.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
+  copied.textContent = ok ? 'Copiato: incollalo in chat.' : 'Seleziona il testo in fondo e copialo a mano.';
+  if (!ok) { codeEl.scrollIntoView({ block: 'nearest' }); codeEl.focus(); codeEl.select(); }
+});
+
+// ganci per i controlli automatici
+window.__joker = { set: (s) => { state = s; }, orbit, step, close: (v) => { close = v; }, pant: (v) => { hookPant = v; }, joker, sim: (n) => { for (let i = 0; i < n; i++) step(1 / 60, false); },
+  fix: (v) => { fix = v; }, hd: () => heading, info: () => renderer.info.render.triangles, gl: () => ({ aa: renderer.getContext().getContextAttributes().antialias, samples: renderer.getContext().getParameter(renderer.getContext().SAMPLES) }),
+  ui: { panel: openPanel, photo: (id) => showPhoto(PHOTOS.find((p) => p.id === id)), val: (k, v) => { vals[k] = v; inputs[k].value = v; changed(k); }, preset: (id, o) => Object.assign(PHOTOS.find((p) => p.id === id), o) } };
+</script>
+</body>
+</html>
