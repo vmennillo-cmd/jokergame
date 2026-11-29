@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Joker · Raccolta a Caserta</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+  #count { left:12px; top:max(12px,env(safe-area-inset-top)); }
+  #count span { margin-left:10px; font-weight:600; color:var(--ink2); }
+  #goal { position:fixed; left:0; right:0; margin-inline:auto; width:max-content; max-width:calc(100vw - 24px); bottom:calc(max(16px,env(safe-area-inset-bottom)) + 50px);
+    display:flex; align-items:center; gap:8px; padding:8px 14px; background:var(--glass); border:1px solid var(--line); border-radius:14px; font-size:15px; font-weight:600; pointer-events:none; }
+  #arrow { width:22px; height:22px; flex:none; }
+  #street { left:0; right:0; margin-inline:auto; width:max-content; max-width:calc(100vw - 24px); bottom:max(16px,env(safe-area-inset-bottom)); font-weight:500; }
+  #map { position:fixed; right:12px; top:max(12px,env(safe-area-inset-top)); width:132px; height:132px; border-radius:14px; border:1px solid var(--line); background:#eef0e6; }
+  #back { position:fixed; right:12px; top:calc(max(12px,env(safe-area-inset-top)) + 140px); font:inherit; font-size:14px; font-weight:600; color:var(--ink); background:var(--glass);
+    border:1px solid var(--line); border-radius:12px; min-height:44px; padding:8px 12px; cursor:pointer; }
+  #osm { position:fixed; left:12px; bottom:max(6px,env(safe-area-inset-bottom)); font-size:12px; color:var(--ink2); background:var(--glass); padding:2px 6px; border-radius:6px; }
+  @media (max-width:520px) { #map { width:104px; height:104px; } #back { top:calc(max(12px,env(safe-area-inset-top)) + 112px); } #osm { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 96px); } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="pill" id="count">Ossi<b id="cv">0/20</b><span id="tv">0:00</span></div>
+<canvas id="map" width="264" height="264" aria-label="Mappa: la linea blu è la pista ciclabile, i punti gialli sono gli ossi"></canvas>
+<button id="back">Torna alla pista</button>
+<div id="goal"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z" fill="#2d6f9e"/></svg><span id="gv">Osso più vicino</span></div>
+<div class="pill" id="street">Caserta</div>
+<div id="osm">© OpenStreetMap contributors</div>
+<div id="msg" role="status" aria-live="polite"></div>
+<div id="stick"><div id="knob"></div></div>
+
+<div class="over" id="start"><div class="card">
+  <h1>Raccolta a Caserta</h1>
+  <p>Lungo la pista ciclabile, la linea blu, qualcuno ha lasciato 20 ossi. Portaci Joker a prenderli tutti: la freccia in basso indica il più vicino, sulla mappa sono i punti gialli.</p>
+  <p><strong>Telefono:</strong> trascina il dito per muovere Joker. <strong>PC:</strong> frecce o WASD.</p>
+  <button class="go" id="go">Inizia</button>
+</div></div>
+<div class="over" id="end" hidden><div class="card">
+  <h1>Tutti gli ossi!</h1>
+  <div class="big" id="final">0:00</div>
+  <p id="best"></p>
+  <button class="go" id="again">Gioca ancora</button>
+</div></div>
+<div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
+
+<script type="module">
+import * as THREE from '../../shared/three.module.min.js';
+import { createJoker } from '../../shared/joker.js';
+import { createStage, lowEnd } from '../../shared/stage.js';
+import { createControls } from '../../shared/controls.js';
+import { createWalker } from '../../shared/walker.js';
+import { buildCity } from '../../shared/city3d.js';
+import CITY from '../../shared/city.js';
+const $ = (id) => document.getElementById(id);
+const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
+const ctl = createControls($('c'), $('stick'), $('knob'));
+const walk = createWalker(camera, { dist: 4.2, height: 2.3, look: 0.5 });
+const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
+const mctx = $('map').getContext('2d');
+const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
+
+// ---------------- ossi (x = est, y = nord; nel mondo 3D Z = -y) ----------------
+const N = 20, PICK = 1.4;
+const boneMat = new THREE.MeshStandardMaterial({ color: 0xf6ecd2, roughness: 0.6, emissive: 0x4a3a10 });
+const boneGeo = (() => { // stinco con due nocche per parte, lungo l'asse X
+  const parts = [new THREE.CylinderGeometry(0.045, 0.045, 0.3, 10).rotateZ(Math.PI / 2)];
+  for (const x of [-0.15, 0.15]) for (const z of [-0.045, 0.045]) parts.push(new THREE.SphereGeometry(0.06, 12, 8).translate(x, 0, z));
+  const P = [];
+  for (const g of parts) P.push(...g.toNonIndexed().attributes.position.array);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
+})();
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.5, depthWrite: false });
+const beamGeo = new THREE.CylinderGeometry(0.3, 0.3, 10, 12, 1, true).translate(0, 5, 0);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: 0.85, depthWrite: false });
+const ringGeo = new THREE.RingGeometry(0.55, 0.75, 32).rotateX(-Math.PI / 2);
+const bones = [];
+for (let i = 0; i < N; i++) {
+  const g = new THREE.Group(), b = new THREE.Mesh(boneGeo, boneMat); b.scale.setScalar(2.4); b.castShadow = true; b.position.y = 0.6;
+  g.add(b, new THREE.Mesh(beamGeo, beamMat), new THREE.Mesh(ringGeo, ringMat)); g.children[2].position.y = 0.03; scene.add(g);
+  bones.push({ g, b, x: 0, y: 0, got: false });
+}
+// gli ossi sono sparsi lungo la pista a distanze regolari, un po' a destra o a sinistra; ogni partita cambia posto
+const R = CITY.route, cum = [0];
+for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]));
+const LEN = cum[cum.length - 1];
+function routeAt(d) { let i = 1; while (i < R.length - 1 && cum[i] < d) i++; const a = R[i - 1], b = R[i], l = cum[i] - cum[i - 1] || 1, t = Math.max(0, Math.min(1, (d - cum[i - 1]) / l));
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; }
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function placeBones() {
+  bones.forEach((o, i) => {
+    const d = 70 + (i + rnd() * 0.6) * (LEN - 90) / N, [x, y, ux, uy] = routeAt(d), side = rnd() < 0.5 ? 1 : -1;
+    let off = side * (1 + rnd() * 3.5); if (city.blocked(x - uy * off, y + ux * off)) off = 0;
+    o.x = x - uy * off; o.y = y + ux * off; o.got = false; o.g.visible = true; o.g.position.set(o.x, 0, -o.y);
+  });
+}
+
+// ---------------- stato ----------------
+const R0 = R[0], R1 = R[1], startH = Math.atan2(R1[0] - R0[0], -(R1[1] - R0[1]));
+let px = R0[0], py = R0[1], playing = false, got = 0, time = 0, walked = 0, nameT = 0, msgT = 0, panT = 0, t = 0, lastStreet = 'Caserta';
+const cv = $('cv'), tv = $('tv'), gv = $('gv'), arrow = $('arrow'), street = $('street'), msg = $('msg');
+const clock = (s) => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function say(s) { msg.textContent = s; msg.classList.add('on'); msgT = 1.3; }
+function start() {
+  seed = (Date.now() % 2147483646) + 1; placeBones();
+  px = R0[0]; py = R0[1]; walk.face(startH); walk.speed = 0; got = 0; time = 0; walked = 0;
+  cv.textContent = '0/' + N; msgT = 0; msg.classList.remove('on'); playing = true; $('start').hidden = true; $('end').hidden = true;
+}
+function finish() {
+  playing = false; $('final').textContent = clock(time);
+  let best = 0; try { best = Number(localStorage.getItem('joker.raccolta.best')) || 0; } catch (e) { /* senza memoria non c'è record */ }
+  const rec = !best || time < best; if (rec) { best = time; try { localStorage.setItem('joker.raccolta.best', String(best)); } catch (e) { /* va bene lo stesso */ } }
+  const km = (walked / 1000).toFixed(2).replace('.', ',') + ' km a piedi';
+  $('best').textContent = (rec ? 'Nuovo record! ' : 'Record: ' + clock(best) + ' · ') + km; $('end').hidden = false; $('again').focus();
+}
+$('go').addEventListener('click', start); $('again').addEventListener('click', start);
+$('back').addEventListener('click', () => { let best = 1e9, bi = 0; R.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
+  const a = R[bi], b = R[Math.min(bi + 1, R.length - 1)]; px = a[0]; py = a[1]; walk.face(b !== a ? Math.atan2(b[0] - a[0], -(b[1] - a[1])) : walk.heading); });
+function nearest() { let best = null, bd = 1e9; for (const o of bones) if (!o.got) { const d = Math.hypot(o.x - px, o.y - py); if (d < bd) { bd = d; best = o; } } return best && { o: best, d: bd }; }
+
+function step(dt, draw = true) {
+  t += dt;
+  const [ix, iy] = ctl.read(); walk.steer(dt, ix, iy, playing);
+  const heading = walk.heading;
+  // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
+  const mx = Math.sin(heading) * walk.speed * dt, my = -Math.cos(heading) * walk.speed * dt, ox = px, oy = py;
+  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
+  const moved = Math.hypot(px - ox, py - oy), real = dt > 0 ? moved / dt : 0;
+  if (playing) {
+    time += dt; walked += moved;
+    for (const o of bones) if (!o.got && Math.hypot(o.x - px, o.y - py) < PICK) {
+      o.got = true; o.g.visible = false; got++; cv.textContent = got + '/' + N; panT = 1.2;
+      say(got === N ? 'Tutti!' : got === N - 1 ? 'Ne manca uno!' : 'Osso! ' + got + '/' + N); if (got === N) finish();
+    }
+  }
+  panT = Math.max(0, panT - dt);
+  joker.group.position.set(px, 0, -py); joker.group.rotation.y = heading;
+  joker.update(dt, { speed: Math.min(walk.speed, real + 0.3), turn: walk.turn, pant: panT > 0 ? 0.2 : null, ears: walk.speed > 3 || panT > 0 ? 0.6 : 0 });
+  for (const o of bones) if (o.g.visible) { o.b.rotation.y = t * 1.6; o.b.position.y = 0.6 + 0.1 * Math.sin(t * 2.4 + o.x); }
+  walk.follow(dt, px, -py);
+  follow(px, -py);
+  if (draw) {
+    nameT -= dt; if (nameT <= 0) { nameT = 0.3; const n = city.streetAt(px, py), pl = city.placeAt(px, py), txt = (n || lastStreet) + (pl ? ' · ' + pl : ''); if (n) lastStreet = n; if (txt !== street.textContent) street.textContent = txt; }
+    tv.textContent = clock(time);
+    const nb = nearest();
+    arrow.style.visibility = nb && playing ? 'visible' : 'hidden';
+    if (nb) arrow.style.transform = `rotate(${walk.camYaw - Math.atan2(nb.o.x - px, -(nb.o.y - py))}rad)`;
+    gv.textContent = !playing ? 'Raccolta a Caserta' : nb ? 'Osso più vicino · ' + (nb.d < 1000 ? Math.round(nb.d) + ' m' : (nb.d / 1000).toFixed(1).replace('.', ',') + ' km') : 'Fatto!';
+    if (msgT > 0) { msgT -= dt; if (msgT <= 0) msg.classList.remove('on'); }
+    city.drawMap(mctx, px, py, heading, (g, toMap) => { g.fillStyle = '#f2c200'; g.strokeStyle = '#5a4500'; g.lineWidth = 2;
+      for (const o of bones) if (!o.got) { const [x, y] = toMap(o.x, o.y); if (x < -8 || y < -8 || x > g.canvas.width + 8 || y > g.canvas.height + 8) continue; g.beginPath(); g.arc(x, y, 7, 0, 6.283); g.fill(); g.stroke(); } });
+    renderer.render(scene, camera);
+  }
+}
+placeBones(); walk.face(startH);
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+window.__g = { step, inp: ctl.inp, start, route: R, bones: () => bones.map((o) => ({ x: o.x, y: o.y, got: o.got })),
+  st: () => ({ x: px, y: py, yaw: walk.camYaw, got, time, walked, playing, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
+</script>
+</body>
+</html>

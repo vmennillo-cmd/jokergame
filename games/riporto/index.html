@@ -4,39 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Joker · Riporto</title>
+<link rel="stylesheet" href="../../shared/ui.css">
 <style>
-  :root { --ink:#22302a; --ink2:#2c3d35; --paper:#fffdf7; --glass:rgba(255,253,247,.9); --accent:#2d6f9e; --line:rgba(34,48,42,.18); }
-  * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; overflow:hidden; background:#bfe0ee; color:var(--ink);
-    font-family:"Avenir Next","Segoe UI",system-ui,sans-serif; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
-  canvas { display:block; width:100%; height:100%; touch-action:none; }
-  .hud { position:fixed; top:max(12px,env(safe-area-inset-top)); padding:8px 14px; background:var(--glass); border:1px solid var(--line); border-radius:14px;
-    font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; pointer-events:none; }
-  .hud b { font-size:22px; margin-left:6px; }
-  #score { left:12px; } #time { right:12px; }
+  #score, #time { top:max(12px,env(safe-area-inset-top)); } #score { left:12px; } #time { right:12px; }
+  .pill b { font-size:22px; }
   #goal { position:fixed; left:0; right:0; margin-inline:auto; width:max-content; top:max(12px,env(safe-area-inset-top)); display:flex; align-items:center; gap:8px;
     padding:8px 14px; background:var(--glass); border:1px solid var(--line); border-radius:14px; font-size:15px; font-weight:600; pointer-events:none; }
   @media (max-width:640px) { #goal { top:calc(max(12px,env(safe-area-inset-top)) + 52px); } }
   #arrow { width:22px; height:22px; flex:none; }
-  #msg { position:fixed; left:0; right:0; top:22%; text-align:center; font-size:26px; font-weight:700; color:#fff; text-shadow:0 2px 6px rgba(20,40,30,.6);
-    pointer-events:none; opacity:0; transition:opacity .25s; }
-  #msg.on { opacity:1; }
-  #stick { position:fixed; width:120px; height:120px; margin:-60px 0 0 -60px; border-radius:50%; background:rgba(255,253,247,.28); border:2px solid rgba(255,253,247,.7); display:none; pointer-events:none; }
-  #knob { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; background:var(--glass); }
-  .over { position:fixed; inset:0; display:grid; place-items:center; padding:20px; background:rgba(34,48,42,.35); }
-  .over[hidden] { display:none; }
-  .card { width:min(420px,100%); padding:22px; background:var(--paper); border-radius:18px; text-align:center; }
-  h1 { margin:0 0 8px; font-size:28px; } .card p { margin:0 0 14px; font-size:15px; line-height:1.5; color:var(--ink2); }
-  .big { font-size:44px; font-weight:700; margin:4px 0; color:var(--ink); }
-  button { font:inherit; font-size:17px; font-weight:700; color:#fff; background:var(--accent); border:0; padding:13px 28px; border-radius:13px; cursor:pointer; min-height:48px; }
-  button:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
-  #err { position:fixed; inset:0; display:none; place-items:center; padding:24px; text-align:center; background:#bfe0ee; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hud" id="score">Riporti<b id="sv">0</b></div>
-<div class="hud" id="time">Tempo<b id="tv">1:30</b></div>
+<div class="pill" id="score">Riporti<b id="sv">0</b></div>
+<div class="pill" id="time">Tempo<b id="tv">1:30</b></div>
 <div id="goal"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z" fill="#2d6f9e"/></svg><span id="gv">Prendi la pallina</span></div>
 <div id="msg" role="status" aria-live="polite"></div>
 <div id="stick"><div id="knob"></div></div>
@@ -45,32 +26,26 @@
   <h1>Riporto</h1>
   <p>La pallina parte dalla coperta. Corri a prenderla e riportala lì: hai un minuto e mezzo. Se la prendi prima del secondo rimbalzo vale doppio.</p>
   <p><strong>Telefono:</strong> trascina il dito per muovere Joker. <strong>PC:</strong> frecce o WASD.</p>
-  <button id="go">Gioca</button>
+  <button class="go" id="go">Gioca</button>
 </div></div>
 <div class="over" id="end" hidden><div class="card">
   <h1>Tempo scaduto</h1>
   <div class="big" id="final">0</div>
   <p id="best"></p>
-  <button id="again">Gioca ancora</button>
+  <button class="go" id="again">Gioca ancora</button>
 </div></div>
 <div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
 
 <script type="module">
 import * as THREE from '../../shared/three.module.min.js';
 import { createJoker } from '../../shared/joker.js';
+import { createStage, lowEnd } from '../../shared/stage.js';
+import { createControls } from '../../shared/controls.js';
+import { createWalker } from '../../shared/walker.js';
 const $ = (id) => document.getElementById(id);
-const canvas = $('c');
-let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
-catch (e) { $('err').style.display = 'grid'; throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0xbfe0ee); scene.fog = new THREE.Fog(0xbfe0ee, 30, 70);
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 120);
-scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x8a9a6a, 1.25));
-const sun = new THREE.DirectionalLight(0xfff1d8, 2.0); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 20 }); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.01;
-scene.add(sun, sun.target);
+const { renderer, scene, camera, follow } = createStage($('c'), { fog: [30, 70], far: 120 });
+const ctl = createControls($('c'), $('stick'), $('knob'));
+const walk = createWalker(camera, { dist: 3.9, height: 2.1, look: 0.45 });
 
 // prato, erba, alberi al bordo, coperta di partenza
 const FIELD = 30;
@@ -94,7 +69,6 @@ blanket.rotation.x = -Math.PI / 2; blanket.position.y = 0.012; blanket.receiveSh
 const blanketIn = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 40), new THREE.MeshStandardMaterial({ color: 0xf3ece1, roughness: 1 }));
 blanketIn.rotation.x = -Math.PI / 2; blanketIn.position.y = 0.016; scene.add(blanketIn);
 
-const lowEnd = matchMedia('(pointer: coarse)').matches && (navigator.hardwareConcurrency || 4) <= 4;
 const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
 
 const BALL_R = 0.045, G = 9.8;
@@ -103,10 +77,9 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 32), new THREE.Me
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
 
 // ---------------- stato ----------------
-const ROUND = 90, MAXV = 5.6;
-const pos = new THREE.Vector3(0, 0, -2), bp = new THREE.Vector3(), bv = new THREE.Vector3(), tmp = new THREE.Vector3();
-let heading = 0, camYaw = 0, speed = 0, playing = false, timeLeft = ROUND, score = 0, phase = 'wait', wait = 0, bounces = 0, t = 0;
-const inp = { x: 0, y: 0 }, keys = new Set();
+const ROUND = 90;
+const pos = new THREE.Vector3(0, 0, -2), bp = new THREE.Vector3(), bv = new THREE.Vector3();
+let playing = false, timeLeft = ROUND, score = 0, phase = 'wait', wait = 0, bounces = 0, t = 0;
 const sv = $('sv'), tv = $('tv'), gv = $('gv'), arrow = $('arrow'), msg = $('msg');
 let msgT = 0;
 function say(s) { msg.textContent = s; msg.classList.add('on'); msgT = 1.3; }
@@ -114,7 +87,7 @@ function throwBall() {
   const a = rnd() * 6.283, dist = 9 + rnd() * 13, tx = Math.cos(a) * dist, tz = Math.sin(a) * dist, tf = 1.1 + dist * 0.03;
   bp.set(0, 1.2, 0); bv.set(tx / tf, (-1.2 + 0.5 * G * tf * tf) / tf, tz / tf); bounces = 0; phase = 'ball'; ball.visible = true;
 }
-function reset() { pos.set(0, 0, -2); heading = 0; camYaw = 0; speed = 0; score = 0; timeLeft = ROUND; sv.textContent = '0'; phase = 'wait'; wait = 0.6; ball.visible = false; }
+function reset() { pos.set(0, 0, -2); walk.face(0); walk.speed = 0; score = 0; timeLeft = ROUND; sv.textContent = '0'; phase = 'wait'; wait = 0.6; ball.visible = false; }
 function finish() {
   playing = false; $('final').textContent = score + (score === 1 ? ' riporto' : ' riporti');
   let best = 0; try { best = Number(localStorage.getItem('joker.riporto.best')) || 0; } catch (e) { /* senza memoria non c'è record */ }
@@ -124,36 +97,14 @@ function finish() {
 function start() { seed = (Date.now() % 2147483646) + 1; reset(); playing = true; $('start').hidden = true; $('end').hidden = true; }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
 
-// ---------------- comandi ----------------
-const stick = $('stick'), knob = $('knob'); let sid = null, sx0 = 0, sy0 = 0;
-canvas.addEventListener('pointerdown', (e) => { if (sid !== null) return; sid = e.pointerId; canvas.setPointerCapture(sid); sx0 = e.clientX; sy0 = e.clientY;
-  stick.style.display = 'block'; stick.style.left = sx0 + 'px'; stick.style.top = sy0 + 'px'; knob.style.transform = ''; });
-canvas.addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; let dx = (e.clientX - sx0) / 50, dy = (e.clientY - sy0) / 50; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
-  inp.x = dx; inp.y = -dy; knob.style.transform = `translate(${dx * 34}px,${dy * 34}px)`; });
-const rel = (e) => { if (e.pointerId !== sid) return; sid = null; inp.x = inp.y = 0; stick.style.display = 'none'; };
-canvas.addEventListener('pointerup', rel); canvas.addEventListener('pointercancel', rel);
-addEventListener('keydown', (e) => { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
-const K = (...c) => c.some((k) => keys.has(k));
-
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
-const camP = new THREE.Vector3(0, 2.1, -5.9), camL = new THREE.Vector3();
-
 function step(dt, draw = true) {
   t += dt;
-  // comandi relativi alla camera: su = avanti rispetto a dove guarda, la camera poi gira dietro a Joker
-  let ix = inp.x + (K('ArrowRight', 'KeyD') ? 1 : 0) - (K('ArrowLeft', 'KeyA') ? 1 : 0), iy = inp.y + (K('ArrowUp', 'KeyW') ? 1 : 0) - (K('ArrowDown', 'KeyS') ? 1 : 0);
-  let mag = Math.min(1, Math.hypot(ix, iy)); if (!playing) mag = 0;
-  let turn = 0;
-  if (mag > 0.08) {
-    const want = camYaw + Math.atan2(-ix, iy), d = Math.atan2(Math.sin(want - heading), Math.cos(want - heading));
-    heading += d * Math.min(1, dt * 9); turn = Math.max(-1, Math.min(1, d * 1.2));
-  }
-  speed += ((mag > 0.08 ? mag * MAXV : 0) - speed) * Math.min(1, dt * 7);
+  const [ix, iy] = ctl.read(); walk.steer(dt, ix, iy, playing);
+  const heading = walk.heading, speed = walk.speed;
   pos.x += Math.sin(heading) * speed * dt; pos.z += Math.cos(heading) * speed * dt;
   const pr = Math.hypot(pos.x, pos.z); if (pr > FIELD) { pos.x *= FIELD / pr; pos.z *= FIELD / pr; }
   joker.group.position.copy(pos); joker.group.rotation.y = heading;
-  joker.update(dt, { speed, turn, pant: phase === 'carry' ? 0.15 : null, ears: speed > 3 ? 0.6 : 0 });
+  joker.update(dt, { speed, turn: walk.turn, pant: phase === 'carry' ? 0.15 : null, ears: speed > 3 ? 0.6 : 0 });
 
   if (playing) {
     timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; finish(); }
@@ -174,25 +125,19 @@ function step(dt, draw = true) {
   ring.visible = playing && phase !== 'wait'; ring.position.set(gx, 0.02, gz); const pu = 1 + 0.15 * Math.sin(t * 6) + (toHome ? 2.2 : 0); ring.scale.set(pu, pu, 1);
   if (draw) {
     const dx = gx - pos.x, dz = gz - pos.z;
-    arrow.style.transform = `rotate(${camYaw - Math.atan2(dx, dz)}rad)`; arrow.style.visibility = phase === 'wait' ? 'hidden' : 'visible';
+    arrow.style.transform = `rotate(${walk.camYaw - Math.atan2(dx, dz)}rad)`; arrow.style.visibility = phase === 'wait' ? 'hidden' : 'visible';
     gv.textContent = !playing ? 'Riporto' : phase === 'wait' ? 'Pronto…' : (toHome ? 'Riportala alla coperta · ' : 'Prendi la pallina · ') + Math.round(Math.hypot(dx, dz)) + ' m';
     const s = Math.ceil(timeLeft); tv.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) msg.classList.remove('on'); }
   }
-  { // la camera ruota per restare dietro a Joker mentre corre; se torna verso di te gira più piano, per non capovolgere i comandi
-    const d = Math.atan2(Math.sin(heading - camYaw), Math.cos(heading - camYaw));
-    camYaw += d * Math.min(1, dt * 2.2 * (speed / MAXV) * (0.25 + 0.75 * Math.max(0, Math.cos(d))));
-    const sx = Math.sin(camYaw), cz = Math.cos(camYaw);
-    tmp.set(pos.x - sx * 3.9, 2.1, pos.z - cz * 3.9); camP.lerp(tmp, 1 - Math.exp(-dt * 6)); camera.position.copy(camP);
-    camL.set(pos.x + sx * 1.3, 0.45, pos.z + cz * 1.3); camera.lookAt(camL);
-  }
-  sun.position.set(pos.x + 2.2, 6, pos.z + 1.6); sun.target.position.copy(pos);
+  walk.follow(dt, pos.x, pos.z);
+  follow(pos.x, pos.z);
   if (draw) renderer.render(scene, camera);
 }
 let last = performance.now();
 function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
-window.__g = { step, inp, start, st: () => ({ yaw: camYaw, pos: pos.toArray(), ball: bp.toArray(), phase, score, timeLeft, playing }), sim: (n) => { for (let i = 0; i < n; i++) step(1 / 60, false); } };
+window.__g = { step, inp: ctl.inp, start, st: () => ({ yaw: walk.camYaw, pos: pos.toArray(), ball: bp.toArray(), phase, score, timeLeft, playing }), sim: (n) => { for (let i = 0; i < n; i++) step(1 / 60, false); } };
 </script>
 </body>
 </html>
