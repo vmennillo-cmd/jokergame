@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Joker · Corsa a Caserta</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+  #count { left:12px; top:max(12px,env(safe-area-inset-top)); }
+  #count span { margin-left:10px; font-weight:600; color:var(--ink2); }
+  #bar { position:fixed; left:12px; top:calc(max(12px,env(safe-area-inset-top)) + 52px); width:min(360px, calc(100vw - 180px)); padding:8px 10px 6px; background:var(--glass); border:1px solid var(--line); border-radius:12px; pointer-events:none; }
+  #track { position:relative; height:10px; border-radius:5px; background:#d9dcd2; }
+  #fill { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:5px; background:#2f7fc0; }
+  #track i { position:absolute; top:-3px; width:4px; height:16px; margin-left:-2px; border-radius:2px; background:#fff; border:1px solid rgba(34,48,42,.45); }
+  #track i.ok { background:#3f9a57; } #track i.miss { background:#c94f4f; } #track i.end { background:#22302a; }
+  #km { margin-top:4px; font-size:13px; font-weight:600; color:var(--ink2); font-variant-numeric:tabular-nums; }
+  #goal { position:fixed; left:0; right:0; margin-inline:auto; width:max-content; max-width:calc(100vw - 24px); bottom:calc(max(16px,env(safe-area-inset-bottom)) + 50px);
+    display:flex; align-items:center; gap:8px; padding:8px 14px; background:var(--glass); border:1px solid var(--line); border-radius:14px; font-size:15px; font-weight:600; pointer-events:none; }
+  #arrow { width:22px; height:22px; flex:none; }
+  #street { left:0; right:0; margin-inline:auto; width:max-content; max-width:calc(100vw - 24px); bottom:max(16px,env(safe-area-inset-bottom)); font-weight:500; }
+  #map { position:fixed; right:12px; top:max(12px,env(safe-area-inset-top)); width:132px; height:132px; border-radius:14px; border:1px solid var(--line); background:#eef0e6; }
+  #back { position:fixed; right:12px; top:calc(max(12px,env(safe-area-inset-top)) + 140px); font:inherit; font-size:14px; font-weight:600; color:var(--ink); background:var(--glass);
+    border:1px solid var(--line); border-radius:12px; min-height:44px; padding:8px 12px; cursor:pointer; }
+  #osm { position:fixed; left:12px; bottom:max(6px,env(safe-area-inset-bottom)); font-size:12px; color:var(--ink2); background:var(--glass); padding:2px 6px; border-radius:6px; }
+  .medals { display:flex; justify-content:center; gap:14px; margin:0 0 14px; font-size:14px; font-weight:600; color:var(--ink2); font-variant-numeric:tabular-nums; }
+  .medals span::before, #medal::before { content:''; display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:50%; vertical-align:-1px; background:var(--m); border:1px solid rgba(0,0,0,.25); }
+  #medal { font-size:20px; font-weight:700; margin:0 0 8px; }
+  #medal::before { width:18px; height:18px; vertical-align:-2px; }
+  #detail { font-size:14px; }
+  @media (max-width:520px) { #map { width:104px; height:104px; } #back { top:calc(max(12px,env(safe-area-inset-top)) + 112px); } #bar { width:calc(100vw - 148px); } #osm { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 96px); } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="pill" id="count">Tempo<b id="tv">0:00</b><span id="pv">Porte 0/0</span></div>
+<div id="bar" aria-hidden="true"><div id="track"><div id="fill"></div></div><div id="km">0,0 / 3,7 km</div></div>
+<canvas id="map" width="264" height="264" aria-label="Mappa: la linea blu è la pista, i quadrati gialli sono le porte"></canvas>
+<button id="back">Torna alla pista</button>
+<div id="goal"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z" fill="#2d6f9e"/></svg><span id="gv">Prossima porta</span></div>
+<div class="pill" id="street">Caserta</div>
+<div id="osm">© OpenStreetMap contributors</div>
+<div id="msg" role="status" aria-live="polite"></div>
+<div id="stick"><div id="knob"></div></div>
+
+<div class="over" id="start"><div class="card">
+  <h1>Corsa a Caserta</h1>
+  <p>Tutta la pista ciclabile, da via Verdi all'arrivo in via Laviano. Passa da tutte le porte: chi ne salta una prende <strong>30 secondi</strong> di penalità. Bici contromano, coni e piccioni fanno perdere tempo; le pozzanghere rallentano.</p>
+  <p>Il cronometro parte quando Joker si muove. <strong>Telefono:</strong> trascina il dito. <strong>PC:</strong> frecce o WASD.</p>
+  <div class="medals" id="targets"></div>
+  <button class="go" id="go">Pronti</button>
+</div></div>
+<div class="over" id="end" hidden><div class="card">
+  <h1>Arrivo!</h1>
+  <div class="big" id="final">0:00</div>
+  <p id="medal"></p>
+  <p id="detail"></p>
+  <p id="best"></p>
+  <button class="go" id="again">Corri ancora</button>
+</div></div>
+<div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
+
+<script type="module">
+import * as THREE from '../../shared/three.module.min.js';
+import { createJoker } from '../../shared/joker.js';
+import { createStage, lowEnd } from '../../shared/stage.js';
+import { createControls } from '../../shared/controls.js';
+import { createWalker } from '../../shared/walker.js';
+import { buildCity } from '../../shared/city3d.js';
+import CITY from '../../shared/city.js';
+const $ = (id) => document.getElementById(id);
+const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
+const ctl = createControls($('c'), $('stick'), $('knob'));
+const walk = createWalker(camera, { maxV: 7, dist: 4.4, height: 2.3, look: 0.5 });
+const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
+const mctx = $('map').getContext('2d');
+const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
+
+// ---------------- regole ----------------
+const GATE_PEN = 30, GATE_R = 5.5;                 // penalità per porta saltata (s), raggio per prenderla (m)
+const HIT = { bike: [3, 1.0, 'Bici! +3 s'], cone: [2, 0.6, 'Cono! +2 s'], pigeon: [2, 0.6, 'Piccioni! +2 s'] }; // [penalità s, fermo s, messaggio]
+const MEDALS = [['Oro', '#e3b23c', 0], ['Argento', '#c3c7cc', 0], ['Bronzo', '#c07a43', 0]]; // soglie in secondi, tarate sotto
+// pilota automatico che segue la pista e schiva: 532-548 s (oro); senza schivare: 578-605 s (argento)
+const TARGET = [555, 615, 690];
+MEDALS.forEach((m, i) => (m[2] = TARGET[i]));
+
+// ---------------- percorso (x = est, y = nord; nel mondo 3D Z = -y) ----------------
+// CITY.route ha tre piccoli vicoli ciechi (va e torna di pochi metri): li tolgo, se no avanzamento e pilota si incastrano
+const R = CITY.route.map((p) => p.slice()), cum = [0];
+for (let i = 1; i < R.length - 1;) { const a = R[i - 1], b = R[i], c = R[i + 1], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+  if (ux * vx + uy * vy < -0.5 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) { R.splice(i, 1); i = Math.max(1, i - 1); } else i++; }
+for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]));
+const LEN = cum[cum.length - 1];
+// punto della pista a distanza d dalla partenza: [x, y, ux, uy] con (ux, uy) direzione di marcia
+function routeAt(d) { let i = 1; while (i < R.length - 1 && cum[i] < d) i++; const a = R[i - 1], b = R[i], l = cum[i] - cum[i - 1] || 1, t = Math.max(0, Math.min(1, (d - cum[i - 1]) / l));
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; }
+// avanzamento: proiezione sulla pista cercata solo vicino all'ultimo valore, così chi taglia non salta avanti di colpo
+function project(x, y, prog) { let best = 1e9, bd = prog;
+  for (let i = 1; i < R.length; i++) { if (cum[i] < prog - 60 || cum[i - 1] > prog + 400) continue;
+    const a = R[i - 1], b = R[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)), d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+    if (d < best - 0.01) { best = d; bd = cum[i - 1] + t * Math.sqrt(l2); } }
+  return best < 25 ? [bd, best] : [prog, best]; }
+const heading = (dx, dy) => Math.atan2(dx, -dy);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const at = (o, x, y, h = 0) => { o.position.set(x, 0, -y); o.rotation.y = h; return o; };
+const M = (c, e) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...(e || {}) });
+
+// ---------------- porte: ogni 300-400 m, l'ultima è l'arrivo ----------------
+const NG = Math.round(LEN / 350), gates = [];
+const postGeo = new THREE.CylinderGeometry(0.12, 0.12, 3.4, 8).translate(0, 1.7, 0), postMat = M(0x2d6f9e);
+function bannerTex(txt, bg) { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');
+  if (bg === 'chk') { for (let x = 0; x < 32; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#22302a' : '#fff'; g.fillRect(x * 16, y * 16, 16, 16); } g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(150, 8, 212, 48); }
+  else { g.fillStyle = bg; g.fillRect(0, 0, 512, 64); }
+  g.fillStyle = '#22302a'; g.font = '700 40px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 256, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+for (let k = 1; k <= NG; k++) {
+  const last = k === NG, d = last ? LEN - 3 : k * LEN / NG, [x, y, ux, uy] = routeAt(d), nx = -uy, ny = ux;
+  // larghezza: le aste si fermano prima dei muri
+  const free = (s) => { let w = 1.5; while (w < 4.5 && !city.inBuilding(x + nx * s * (w + 0.3), y + ny * s * (w + 0.3))) w += 0.3; return w; };
+  const wl = free(1), wr = free(-1), g = at(new THREE.Group(), x, y, heading(ux, uy));
+  // il gruppo guarda lungo la pista: X locale = sinistra del corridore (la normale nx, ny)
+  const pl = new THREE.Mesh(postGeo, postMat), pr = new THREE.Mesh(postGeo, postMat); pl.position.x = wl; pr.position.x = -wr;
+  const mat = new THREE.MeshBasicMaterial({ map: bannerTex(last ? 'ARRIVO' : 'PORTA ' + k, last ? 'chk' : '#ffffff'), side: THREE.DoubleSide, color: 0xffffff });
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(wl + wr, 0.8), mat); ban.position.set((wl - wr) / 2, 3.1, 0); ban.rotation.y = Math.PI; // la scritta guarda chi arriva
+  g.add(pl, pr, ban); scene.add(g);
+  gates.push({ k, d, x, y, g, mat, last, state: 0 }); // state: 0 da fare, 1 presa, 2 saltata
+}
+const trackEl = $('track');
+for (const gt of gates) { const i = document.createElement('i'); i.style.left = (gt.d / LEN * 100) + '%'; if (gt.last) i.className = 'end'; trackEl.appendChild(i); gt.tick = i; }
+
+// ---------------- ostacoli fissi: pozzanghere, coni, piccioni ----------------
+const nearGate = (d) => gates.some((g) => Math.abs(g.d - d) < 18) || d < 60;
+const puddleMat = new THREE.MeshStandardMaterial({ color: 0x5b7f96, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.85 });
+const puddleGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+const coneGeo = (() => { const c = new THREE.ConeGeometry(0.22, 0.62, 12).translate(0, 0.31, 0); return c; })(), coneMat = M(0xf07a22), stripeGeo = new THREE.CylinderGeometry(0.135, 0.165, 0.1, 12).translate(0, 0.33, 0), stripeMat = M(0xffffff);
+const pigeonBody = new THREE.SphereGeometry(0.11, 10, 6).scale(1, 0.85, 1.6), pigeonHead = new THREE.SphereGeometry(0.06, 8, 6), wingGeo = new THREE.BoxGeometry(0.28, 0.015, 0.14).translate(0.14, 0, 0);
+const pigeonMat = M(0x8a8f99), neckMat = M(0x4f6f6a);
+const puddles = [], cones = [], pigeons = [];
+for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(puddleGeo, puddleMat); m.position.y = 0.08; scene.add(m); puddles.push({ m, x: 0, y: 0, r: 1, in: false }); }
+for (let i = 0; i < 18; i++) { const g = new THREE.Group(), c = new THREE.Mesh(coneGeo, coneMat); c.castShadow = true; g.add(c, new THREE.Mesh(stripeGeo, stripeMat)); scene.add(g); cones.push({ g, x: 0, y: 0, hit: false, fall: 0 }); }
+for (let i = 0; i < 10; i++) for (let j = 0; j < 4; j++) {
+  const g = new THREE.Group(), b = new THREE.Mesh(pigeonBody, pigeonMat), h = new THREE.Mesh(pigeonHead, neckMat), wl = new THREE.Mesh(wingGeo, pigeonMat), wr = new THREE.Mesh(wingGeo, pigeonMat);
+  b.position.y = 0.14; h.position.set(0, 0.25, 0.15); wl.position.set(0.06, 0.17, 0); wr.position.set(-0.06, 0.17, 0); wr.rotation.y = Math.PI; g.add(b, h, wl, wr); scene.add(g);
+  pigeons.push({ g, wl, wr, flock: i, x: 0, y: 0, z: 0, vx: 0, vy: 0, fly: -1, hit: false });
+}
+function placeObstacles() {
+  const used = [], spot = (lo, hi, side) => { for (let n = 0; n < 40; n++) { const d = lo + rnd() * (hi - lo); if (nearGate(d) || used.some((u) => Math.abs(u - d) < 25)) continue; used.push(d);
+    const [x, y, ux, uy] = routeAt(d), off = (rnd() * 2 - 1) * side; return [x - uy * off, y + ux * off, d, ux, uy]; } return null; };
+  const span = (LEN - 120) / puddles.length;
+  puddles.forEach((p, i) => { const s = spot(80 + i * span, 80 + (i + 1) * span, 1.2); if (!s) { p.m.visible = false; p.x = 1e9; return; } p.x = s[0]; p.y = s[1]; p.r = 1.1 + rnd() * 0.7; p.in = false; p.m.visible = true; p.m.position.set(p.x, 0.08, -p.y); p.m.scale.set(p.r, 1, p.r * (0.7 + rnd() * 0.3)); p.m.rotation.y = rnd() * 3; });
+  const cspan = (LEN - 120) / cones.length;
+  cones.forEach((c, i) => { const s = spot(80 + i * cspan, 80 + (i + 1) * cspan, 1.8); c.hit = false; c.fall = 0; if (!s) { c.g.visible = false; c.x = 1e9; return; } c.x = s[0]; c.y = s[1]; c.g.visible = true; at(c.g, c.x, c.y, rnd() * 6); c.g.rotation.x = 0; });
+  const fspan = (LEN - 120) / 10, flocks = [];
+  for (let i = 0; i < 10; i++) flocks.push(spot(80 + i * fspan, 80 + (i + 1) * fspan, 0.6));
+  pigeons.forEach((p) => { const s = flocks[p.flock]; p.fly = -1; p.hit = false; if (!s) { p.g.visible = false; p.x = 1e9; return; }
+    p.x = s[0] + (rnd() - 0.5) * 2.2; p.y = s[1] + (rnd() - 0.5) * 2.2; p.z = 0; p.g.visible = true; at(p.g, p.x, p.y, rnd() * 6); p.wl.rotation.z = p.wr.rotation.z = 0; });
+}
+
+// ---------------- bici contromano ----------------
+const bikes = [], BIKE_V = 5.5, wheelGeo = new THREE.TorusGeometry(0.33, 0.035, 6, 20).rotateY(Math.PI / 2), tubeGeo = new THREE.BoxGeometry(0.05, 0.05, 1);
+const SHIRT = [0xc94f4f, 0x2f5d8a, 0x3f7a57, 0xd9a441, 0x6b5b95, 0xe8e3d6];
+for (let i = 0; i < 3; i++) {
+  const g = new THREE.Group(), dark = M(0x1d1f22), frame = M(SHIRT[(i + 2) % SHIRT.length]);
+  for (const z of [0.52, -0.52]) { const w = new THREE.Mesh(wheelGeo, dark); w.position.set(0, 0.35, z); g.add(w); }
+  const top = new THREE.Mesh(tubeGeo, frame); top.position.set(0, 0.72, 0); top.scale.z = 0.95; g.add(top);
+  const down = new THREE.Mesh(tubeGeo, frame); down.position.set(0, 0.52, 0.12); down.scale.z = 0.8; down.rotation.x = 0.55; g.add(down);
+  const bar = new THREE.Mesh(tubeGeo, dark); bar.position.set(0, 0.95, 0.46); bar.rotation.y = Math.PI / 2; bar.scale.z = 0.5; g.add(bar);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.62, 0.26), M(SHIRT[i % SHIRT.length])); torso.position.set(0, 1.3, 0.05); torso.rotation.x = 0.45; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M(0xd9b08c)); head.position.set(0, 1.72, 0.25); g.add(head);
+  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0xf2f0ea)); helm.position.set(0, 1.76, 0.25); g.add(helm);
+  for (const s of [0.12, -0.12]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.7, 0.14), M(0x3a4250)); leg.position.set(s, 0.78, -0.05); g.add(leg); }
+  g.visible = false; scene.add(g); bikes.push({ g, d: -1, off: 0, x: 0, y: 0, hit: false, wob: 0 });
+}
+function spawnBikes(prog, force, dt = 0) {
+  for (const b of bikes) {
+    if (b.d >= 0 && b.d > prog - 50 && b.d > 0) continue;              // ancora davanti o appena passata
+    if (!force && rnd() > dt * 0.025) continue;                            // ripartenze sparse nel tempo
+    const d = prog + 140 + rnd() * 260; if (d > LEN - 20) { b.d = -1; b.g.visible = false; continue; }
+    b.d = d; b.off = (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.8); b.hit = false; b.rang = false; b.wob = 0; b.g.visible = true;
+  }
+}
+
+// ---------------- stato ----------------
+const R0 = R[0], startH = heading(R[1][0] - R0[0], R[1][1] - R0[1]);
+let px = R0[0], py = R0[1], playing = false, running = false, time = 0, pen = 0, prog = 0, nameT = 0, msgT = 0, panT = 0, stun = 0, t = 0, lastStreet = 'Caserta';
+let missed = 0, hits = 0, hitPen = 0, taken = 0, kinds = {};
+const tv = $('tv'), pv = $('pv'), gv = $('gv'), arrow = $('arrow'), street = $('street'), msg = $('msg'), fill = $('fill'), kmEl = $('km');
+const clock = (s) => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const km = (m) => (m / 1000).toFixed(1).replace('.', ',');
+function say(s, dur = 1.3) { msg.textContent = s; msg.classList.add('on'); msgT = dur; }
+$('targets').innerHTML = MEDALS.map((m) => `<span style="--m:${m[1]}">${m[0]} ${clock(m[2])}</span>`).join('');
+function gateLook(gt) { gt.mat.color.setHex(gt.state === 1 ? 0x9fd6a8 : gt.state === 2 ? 0xe8a0a0 : 0xffffff); gt.tick.className = gt.last ? 'end' : gt.state === 1 ? 'ok' : gt.state === 2 ? 'miss' : ''; }
+function nextGate() { return gates.find((g) => g.state === 0); }
+function start() {
+  seed = (Date.now() % 2147483646) + 1; placeObstacles();
+  for (const b of bikes) { b.d = -1; b.g.visible = false; } spawnBikes(0, true);
+  for (const g of gates) { g.state = 0; gateLook(g); }
+  px = R0[0]; py = R0[1]; walk.face(startH); walk.speed = 0; time = 0; pen = 0; prog = 0; stun = 0; missed = 0; hits = 0; hitPen = 0; taken = 0; kinds = {};
+  msgT = 0; msg.classList.remove('on'); playing = true; running = false; $('start').hidden = true; $('end').hidden = true; say('Via quando vuoi!', 1.6);
+}
+function finish() {
+  playing = false; running = false; const tot = time;
+  $('final').textContent = clock(tot);
+  const md = MEDALS.find((m) => tot <= m[2]);
+  $('medal').style.setProperty('--m', md ? md[1] : 'transparent'); $('medal').textContent = md ? ['Medaglia d\'oro', 'Medaglia d\'argento', 'Medaglia di bronzo'][MEDALS.indexOf(md)] : 'Niente medaglia: bronzo sotto ' + clock(MEDALS[2][2]);
+  $('detail').textContent = `Porte prese ${taken}/${NG}` + (missed ? ` · saltate ${missed} (+${missed * GATE_PEN} s)` : '') + (hits ? ` · urti ${hits} (+${hitPen} s)` : ' · nessun urto');
+  let best = 0; try { best = Number(localStorage.getItem('joker.corsa.best')) || 0; } catch (e) { /* senza memoria non c'è record */ }
+  const rec = !best || tot < best; if (rec) { best = tot; try { localStorage.setItem('joker.corsa.best', String(best)); } catch (e) { /* va bene lo stesso */ } }
+  $('best').textContent = rec ? 'Nuovo record!' : 'Record: ' + clock(best); $('end').hidden = false; $('again').focus();
+}
+$('go').addEventListener('click', start); $('again').addEventListener('click', start);
+// rimette Joker sulla pista dove era arrivato, non più avanti
+$('back').addEventListener('click', () => { const [x, y, ux, uy] = routeAt(prog); px = x; py = y; walk.face(heading(ux, uy)); });
+function bump(kind) { const [p, s, txt] = HIT[kind]; time += p; hitPen += p; hits++; kinds[kind] = (kinds[kind] || 0) + 1; stun = s; walk.speed = 0; say(txt); }
+
+function step(dt, draw = true) {
+  t += dt;
+  const [ix, iy] = ctl.read();
+  if (playing && !running && Math.hypot(ix, iy) > 0.08) running = true;   // il cronometro parte al primo movimento
+  stun = Math.max(0, stun - dt);
+  walk.steer(dt, ix, iy, playing && stun === 0);
+  let inPuddle = null;
+  for (const p of puddles) { const d = Math.hypot(p.x - px, p.y - py); if (d < p.r * 0.9) inPuddle = p; else p.in = false; }
+  if (inPuddle) { walk.speed = Math.min(walk.speed, 2.4); if (!inPuddle.in && playing) { inPuddle.in = true; say('Pozzanghera!', 0.9); } }
+  const h = walk.heading;
+  // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
+  const mx = Math.sin(h) * walk.speed * dt, my = -Math.cos(h) * walk.speed * dt;
+  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
+  const off = project(px, py, prog); prog = Math.max(prog - 60, off[0]);
+  if (running) {
+    time += dt;
+    // porte: si prende passando vicino; se l'avanzamento la supera di 30 m senza passarci è saltata
+    for (const g of gates) if (g.state === 0) {
+      // la pista ripassa vicino ad alcune porte: conta solo se ci sei arrivato lungo il percorso
+      if (Math.hypot(g.x - px, g.y - py) < GATE_R && Math.abs(prog - g.d) < 60) { g.state = 1; taken++; gateLook(g); panT = 1;
+        if (g.last) { say('Arrivo!'); finish(); break; } say(g.k + '/' + NG + ' · ' + clock(time)); }
+      else if (!g.last && prog > g.d + 30) { g.state = 2; missed++; time += GATE_PEN; gateLook(g); say('Porta saltata! +' + GATE_PEN + ' s', 1.8); }
+    }
+    for (const c of cones) if (!c.hit && Math.hypot(c.x - px, c.y - py) < 0.55) { c.hit = true; c.dir = h; bump('cone'); }
+    for (const p of pigeons) if (!p.hit && p.z < 0.6 && Math.hypot(p.x - px, p.y - py) < 0.6) { for (const q of pigeons) if (q.flock === p.flock) q.hit = true; bump('pigeon'); }
+    for (const b of bikes) if (b.d >= 0 && !b.hit && Math.hypot(b.x - px, b.y - py) < 0.95) { b.hit = true; b.wob = 1; bump('bike'); }
+  }
+  // movimento degli ostacoli
+  for (const c of cones) if (c.hit && c.fall < 1) { c.fall = Math.min(1, c.fall + dt * 4); c.x += Math.sin(c.dir) * dt * 3 * (1 - c.fall); c.y -= Math.cos(c.dir) * dt * 3 * (1 - c.fall); at(c.g, c.x, c.y, c.dir); c.g.rotation.x = c.fall * 1.5; c.g.position.y = 0.12 * c.fall; }
+  for (const p of pigeons) { if (!p.g.visible) continue;
+    if (p.fly < 0 && Math.hypot(p.x - px, p.y - py) < 4.5 && walk.speed > 1) { p.fly = 0; const a = Math.atan2(p.y - py, p.x - px) + (rnd() - 0.5); p.vx = Math.cos(a) * 3; p.vy = Math.sin(a) * 3; }
+    if (p.fly >= 0) { p.fly += dt; if (p.fly > 0.38) { p.z += dt * 2.6; p.x += p.vx * dt; p.y += p.vy * dt; } p.wl.rotation.z = Math.sin(t * 40) * 0.9; p.wr.rotation.z = -p.wl.rotation.z;
+      if (p.z > 14) p.g.visible = false; at(p.g, p.x, p.y, Math.atan2(p.vx, -p.vy)); p.g.position.y = p.z; }
+    else { p.g.children[1].position.y = 0.25 + 0.03 * Math.sin(t * 6 + p.x); } }
+  if (playing) spawnBikes(prog, false, dt);
+  for (const b of bikes) { if (b.d < 0) continue; b.d -= BIKE_V * dt; if (b.d < 0) { b.d = -1; b.g.visible = false; continue; }
+    const [x, y, ux, uy] = routeAt(b.d); b.x = x - uy * b.off; b.y = y + ux * b.off; b.wob = Math.max(0, b.wob - dt);
+    if (playing && !b.rang && !b.hit && b.d > prog && b.d - prog < 35) { b.rang = true; say('Drin drin! Bici', 1); }
+    at(b.g, b.x, b.y, heading(-ux, -uy)); b.g.rotation.z = Math.sin(t * 18) * 0.25 * b.wob; }
+  for (const g of gates) if (g.state === 0 && g === nextGate()) g.mat.color.setHex(0.5 + 0.5 * Math.sin(t * 5) > 0.5 ? 0xffe36a : 0xffffff);
+  panT = Math.max(0, panT - dt);
+  const real = walk.speed;
+  joker.group.position.set(px, 0, -py); joker.group.rotation.y = h;
+  joker.update(dt, { speed: real, turn: walk.turn, pant: panT > 0 || stun > 0 ? 0.3 : null, ears: walk.speed > 3 ? 0.6 : 0 });
+  walk.follow(dt, px, -py);
+  follow(px, -py);
+  if (draw) {
+    nameT -= dt; if (nameT <= 0) { nameT = 0.3; const n = city.streetAt(px, py), pl = city.placeAt(px, py), txt = (n || lastStreet) + (pl ? ' · ' + pl : ''); if (n) lastStreet = n; if (txt !== street.textContent) street.textContent = txt; }
+    tv.textContent = clock(time); pv.textContent = 'Porte ' + taken + '/' + NG;
+    fill.style.width = (prog / LEN * 100).toFixed(1) + '%'; kmEl.textContent = km(prog) + ' / ' + km(LEN) + ' km';
+    const ng = nextGate(), dg = ng ? Math.hypot(ng.x - px, ng.y - py) : 0;
+    arrow.style.visibility = ng && playing ? 'visible' : 'hidden';
+    if (ng) arrow.style.transform = `rotate(${walk.camYaw - heading(ng.x - px, ng.y - py)}rad)`;
+    gv.textContent = !playing ? 'Corsa a Caserta' : ng ? (ng.last ? 'Arrivo' : 'Porta ' + ng.k) + ' · ' + (dg < 1000 ? Math.round(dg) + ' m' : km(dg) + ' km') : 'Arrivo!';
+    if (msgT > 0) { msgT -= dt; if (msgT <= 0) msg.classList.remove('on'); }
+    city.drawMap(mctx, px, py, h, (g, toMap) => { g.lineWidth = 2;
+      for (const gt of gates) { const [x, y] = toMap(gt.x, gt.y); if (x < -10 || y < -10 || x > g.canvas.width + 10 || y > g.canvas.height + 10) continue;
+        g.fillStyle = gt.state === 1 ? '#3f9a57' : gt.state === 2 ? '#c94f4f' : gt === ng ? '#f2c200' : '#fff'; g.strokeStyle = '#22302a'; g.fillRect(x - 7, y - 7, 14, 14); g.strokeRect(x - 7, y - 7, 14, 14); } });
+    renderer.render(scene, camera);
+  }
+}
+placeObstacles(); walk.face(startH);
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+window.__g = { step, inp: ctl.inp, start, route: R, routeAt, LEN, blocked: city.blocked, gates: () => gates.map((g) => ({ k: g.k, d: g.d, x: g.x, y: g.y, state: g.state })),
+  obstacles: () => ({ cones: cones.filter((c) => !c.hit).map((c) => [c.x, c.y]), puddles: puddles.map((p) => [p.x, p.y, p.r]), pigeons: pigeons.filter((p) => p.z < 0.6 && p.g.visible).map((p) => [p.x, p.y]), bikes: bikes.filter((b) => b.d >= 0 && !b.hit).map((b) => [b.x, b.y]) }),
+  st: () => ({ x: px, y: py, yaw: walk.camYaw, heading: walk.heading, time, prog, taken, missed, hits, hitPen, kinds, playing, running, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
+</script>
+</body>
+</html>

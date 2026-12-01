@@ -3,7 +3,7 @@
 Rispondi a Vincenzo in italiano, in modo diretto e operativo.
 
 ## Cos'è
-Cinque giochi con lo stesso Joker, gli stessi comandi e la stessa città. Fatti: Riporto, Passeggiata a Caserta, Raccolta a Caserta (passeggiata con raccolta). Da fare, in ordine: corsa a tempo, caccia agli odori, home e schermate, modelli veri (Meshy), luoghi riconoscibili, realismo.
+Cinque giochi con lo stesso Joker, gli stessi comandi e la stessa città. Fatti: Riporto, Passeggiata a Caserta, Raccolta a Caserta (passeggiata con raccolta), Corsa a Caserta (a tempo, con porte e ostacoli). Da fare, in ordine: caccia agli odori, home e schermate, modelli veri (Meshy), luoghi riconoscibili, realismo.
 
 Regola: prima tutti i giochi in versione semplice, poi la rifinitura tutta insieme.
 
@@ -20,6 +20,8 @@ Regola: prima tutti i giochi in versione semplice, poi la rifinitura tutta insie
 
 ## Da sapere
 - Lo script che ha prodotto `city.js` dai file in `data/` non è nel repo: va riscritto se serve rigenerare la città (ritaglio a x[-1560,1100] y[-1150,900], percorso per punti di passaggio sulle vie della pista 3).
+- `CITY.route` ha tre vicoli ciechi di pochi metri (va e torna): la Corsa li toglie prima di usarlo; chi segue il percorso col pilota deve fare lo stesso.
+- Medaglie della Corsa tarate col pilota automatico (segue la pista con 7 m di anticipo e schiva): circa 535 s schivando, 580-605 s senza. Se cambiano velocità o ostacoli, ritararle.
 - Il tracciato è 3,7 km ricostruiti dai nomi delle vie, contro i 4,9 dichiarati.
 - Mai provato su un telefono vero: la Passeggiata disegna circa 600 mila triangoli.
 - Attribuzione obbligatoria: © OpenStreetMap contributors.
