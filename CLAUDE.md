@@ -24,6 +24,7 @@ Regola: prima tutti i giochi in versione semplice, poi la rifinitura tutta insie
 - Lo script che ha prodotto `city.js` dai file in `data/` non è nel repo: va riscritto se serve rigenerare la città (ritaglio a x[-1560,1100] y[-1150,900], percorso per punti di passaggio sulle vie della pista 3).
 - `CITY.route` ha tre vicoli ciechi di pochi metri (va e torna): la Corsa li toglie prima di usarlo; chi segue il percorso col pilota deve fare lo stesso.
 - La Corsa usa solo i primi 1575 m della pista (piazza Garibaldi → piazza Andolfato), Joker a 8 m/s, limite 5:00: ogni gioco deve durare al massimo 5 minuti.
+- Raccolta: 12 ossi nei primi 1300 m della pista, Joker a 7 m/s, limite 5:00; il pilota automatico li prende tutti in 170-177 s.
 - Medaglie della Corsa tarate col pilota automatico (segue la pista con 7 m di anticipo e schiva): 194-208 s schivando, 223-231 s senza. Se cambiano percorso, velocità o ostacoli, ritararle.
 - Caccia agli odori: griglia di 2 m attorno alla partenza (440 m di lato) con le celle libere e la distanza a piedi dall'odore; serve al naso, alla freccia di Annusa e al pilota. Una cella è libera solo se lo sono anche i 4 punti a 1 m dal centro, se no Joker resta incastrato negli spigoli.
 - Il tracciato è 3,7 km ricostruiti dai nomi delle vie, contro i 4,9 dichiarati.

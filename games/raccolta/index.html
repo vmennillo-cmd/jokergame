@@ -21,7 +21,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="pill" id="count">Ossi<b id="cv">0/20</b><span id="tv">0:00</span></div>
+<div class="pill" id="count">Ossi<b id="cv">0/12</b><span id="tv">0:00</span></div>
 <canvas id="map" width="264" height="264" aria-label="Mappa: la linea blu è la pista ciclabile, i punti gialli sono gli ossi"></canvas>
 <button id="back">Torna alla pista</button>
 <div id="goal"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z" fill="#2d6f9e"/></svg><span id="gv">Osso più vicino</span></div>
@@ -32,12 +32,12 @@
 
 <div class="over" id="start"><div class="card">
   <h1>Raccolta a Caserta</h1>
-  <p>Lungo la pista ciclabile, la linea blu, qualcuno ha lasciato 20 ossi. Portaci Joker a prenderli tutti: la freccia in basso indica il più vicino, sulla mappa sono i punti gialli.</p>
+  <p>Lungo il primo tratto della pista ciclabile, la linea blu, qualcuno ha lasciato 12 ossi. Portaci Joker a prenderli tutti: la freccia in basso indica il più vicino, sulla mappa sono i punti gialli. Hai al massimo <strong>5 minuti</strong>.</p>
   <p><strong>Telefono:</strong> trascina il dito per muovere Joker. <strong>PC:</strong> frecce o WASD.</p>
   <div class="acts"><button class="go" id="go">Inizia</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
 <div class="over" id="end" hidden><div class="card">
-  <h1>Tutti gli ossi!</h1>
+  <h1 id="endT">Tutti gli ossi!</h1>
   <div class="big" id="final">0:00</div>
   <p id="best"></p>
   <div class="acts"><button class="go" id="again">Gioca ancora</button><a class="menu" href="../../">Menu</a></div>
@@ -52,16 +52,17 @@ import { createControls } from '../../shared/controls.js';
 import { createWalker } from '../../shared/walker.js';
 import { buildCity } from '../../shared/city3d.js';
 import CITY from '../../shared/city.js';
+import { getBest, setBest } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
-const walk = createWalker(camera, { dist: 4.2, height: 2.3, look: 0.5 });
+const walk = createWalker(camera, { maxV: 7, dist: 4.4, height: 2.3, look: 0.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
 const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
 
 // ---------------- ossi (x = est, y = nord; nel mondo 3D Z = -y) ----------------
-const N = 20, PICK = 1.4;
+const N = 12, PICK = 1.4, LIMIT = 300, END_D = 1300;     // ogni gioco dura al massimo 5 minuti: 12 ossi nei primi 1300 m
 const boneMat = new THREE.MeshStandardMaterial({ color: 0xf6ecd2, roughness: 0.6, emissive: 0x4a3a10 });
 const boneGeo = (() => { // stinco con due nocche per parte, lungo l'asse X
   const parts = [new THREE.CylinderGeometry(0.045, 0.045, 0.3, 10).rotateZ(Math.PI / 2)];
@@ -81,15 +82,20 @@ for (let i = 0; i < N; i++) {
   bones.push({ g, b, x: 0, y: 0, got: false });
 }
 // gli ossi sono sparsi lungo la pista a distanze regolari, un po' a destra o a sinistra; ogni partita cambia posto
-const R = CITY.route, cum = [0];
+// come nella Corsa: tolgo i tre vicoli ciechi di CITY.route e taglio la pista a END_D
+const R = CITY.route.map((p) => p.slice()), cum = [0];
+for (let i = 1; i < R.length - 1;) { const a = R[i - 1], b = R[i], c = R[i + 1], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+  if (ux * vx + uy * vy < -0.5 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) { R.splice(i, 1); i = Math.max(1, i - 1); } else i++; }
 for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]));
+{ let i = 1; while (cum[i] < END_D) i++; const a = R[i - 1], b = R[i], t = (END_D - cum[i - 1]) / (cum[i] - cum[i - 1]);
+  R.length = i; R.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); cum.length = i; cum.push(END_D); }
 const LEN = cum[cum.length - 1];
 function routeAt(d) { let i = 1; while (i < R.length - 1 && cum[i] < d) i++; const a = R[i - 1], b = R[i], l = cum[i] - cum[i - 1] || 1, t = Math.max(0, Math.min(1, (d - cum[i - 1]) / l));
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; }
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function placeBones() {
   bones.forEach((o, i) => {
-    const d = 70 + (i + rnd() * 0.6) * (LEN - 90) / N, [x, y, ux, uy] = routeAt(d), side = rnd() < 0.5 ? 1 : -1;
+    const d = 60 + (i + rnd() * 0.6) * (LEN - 70) / N, [x, y, ux, uy] = routeAt(d), side = rnd() < 0.5 ? 1 : -1;
     let off = side * (1 + rnd() * 3.5); if (city.blocked(x - uy * off, y + ux * off)) off = 0;
     o.x = x - uy * off; o.y = y + ux * off; o.got = false; o.g.visible = true; o.g.position.set(o.x, 0, -o.y);
   });
@@ -106,10 +112,11 @@ function start() {
   px = R0[0]; py = R0[1]; walk.face(startH); walk.speed = 0; got = 0; time = 0; walked = 0;
   cv.textContent = '0/' + N; msgT = 0; msg.classList.remove('on'); playing = true; $('start').hidden = true; $('end').hidden = true;
 }
-function finish() {
-  playing = false; $('final').textContent = clock(time);
-  let best = 0; try { best = Number(localStorage.getItem('joker.raccolta.best')) || 0; } catch (e) { /* senza memoria non c'è record */ }
-  const rec = !best || time < best; if (rec) { best = time; try { localStorage.setItem('joker.raccolta.best', String(best)); } catch (e) { /* va bene lo stesso */ } }
+function finish(late) {
+  playing = false; $('final').textContent = clock(time); $('endT').textContent = late ? 'Tempo scaduto' : 'Tutti gli ossi!';
+  let best = getBest('raccolta');
+  if (late) { $('best').textContent = 'Ossi presi: ' + got + '/' + N + (best ? ' · record: ' + clock(best) : ''); $('end').hidden = false; $('again').focus(); return; }
+  const rec = !best || time < best; if (rec) { best = time; setBest('raccolta', best); }
   const km = (walked / 1000).toFixed(2).replace('.', ',') + ' km a piedi';
   $('best').textContent = (rec ? 'Nuovo record! ' : 'Record: ' + clock(best) + ' · ') + km; $('end').hidden = false; $('again').focus();
 }
@@ -128,8 +135,8 @@ function step(dt, draw = true) {
   px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
   const moved = Math.hypot(px - ox, py - oy), real = dt > 0 ? moved / dt : 0;
   if (playing) {
-    time += dt; walked += moved;
-    for (const o of bones) if (!o.got && Math.hypot(o.x - px, o.y - py) < PICK) {
+    time += dt; walked += moved; if (time >= LIMIT) { time = LIMIT; finish(true); }
+    if (playing) for (const o of bones) if (!o.got && Math.hypot(o.x - px, o.y - py) < PICK) {
       o.got = true; o.g.visible = false; got++; cv.textContent = got + '/' + N; panT = 1.2;
       say(got === N ? 'Tutti!' : got === N - 1 ? 'Ne manca uno!' : 'Osso! ' + got + '/' + N); if (got === N) finish();
     }

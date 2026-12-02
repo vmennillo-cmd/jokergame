@@ -55,7 +55,7 @@ const GAMES = [
   { href: 'games/riporto/', name: 'Riporto', desc: 'Prendi la pallina e riportala alla coperta', ico: 'ball', bg: '#eef4c8', dur: '1:30',
     rec: () => { const b = getBest('riporto'); return b ? `<b>${b}</b>record` : ''; } },
   { href: 'games/passeggiata/', name: 'Passeggiata', desc: 'A spasso libero sulla pista ciclabile di Caserta est', ico: 'walk', bg: '#dceaf5', dur: 'libera', rec: () => '' },
-  { href: 'games/raccolta/', name: 'Raccolta', desc: 'Trova i 20 ossi lungo la pista ciclabile', ico: 'bone', bg: '#f6ecd2', dur: 'a tempo',
+  { href: 'games/raccolta/', name: 'Raccolta', desc: 'Trova i 12 ossi lungo la pista ciclabile', ico: 'bone', bg: '#f6ecd2', dur: 'max 5:00',
     rec: () => { const b = getBest('raccolta'); return b ? `<b>${clock(b)}</b>record` : ''; } },
   { href: 'games/corsa/', name: 'Corsa', desc: 'Da piazza Garibaldi a piazza Andolfato tra bici, coni e pozzanghere', ico: 'run', bg: '#f6dcd6', dur: 'max 5:00', medals: 'corsa' },
   { href: 'games/odori/', name: 'Caccia agli odori', desc: 'Segui il naso fino a 5 odori nascosti', ico: 'nose', bg: '#e1efd6', dur: 'max 5:00', medals: 'odori' },
