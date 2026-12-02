@@ -44,13 +44,13 @@
 
 <div class="over" id="start"><div class="card">
   <h1>Corsa a Caserta</h1>
-  <p>Tutta la pista ciclabile, da via Verdi all'arrivo in via Laviano. Passa da tutte le porte: chi ne salta una prende <strong>30 secondi</strong> di penalità. Bici contromano, coni e piccioni fanno perdere tempo; le pozzanghere rallentano.</p>
+  <p>Mezza pista ciclabile: da piazza Garibaldi lungo via Verdi, via Renella e via Unità Italiana fino all'arrivo in piazza Andolfato. Hai al massimo <strong>5 minuti</strong>. Passa da tutte le porte: chi ne salta una prende <strong>30 secondi</strong> di penalità. Bici contromano, coni e piccioni fanno perdere tempo; le pozzanghere rallentano.</p>
   <p>Il cronometro parte quando Joker si muove. <strong>Telefono:</strong> trascina il dito. <strong>PC:</strong> frecce o WASD.</p>
   <div class="medals" id="targets"></div>
   <button class="go" id="go">Pronti</button>
 </div></div>
 <div class="over" id="end" hidden><div class="card">
-  <h1>Arrivo!</h1>
+  <h1 id="endT">Arrivo!</h1>
   <div class="big" id="final">0:00</div>
   <p id="medal"></p>
   <p id="detail"></p>
@@ -70,17 +70,18 @@ import CITY from '../../shared/city.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
-const walk = createWalker(camera, { maxV: 7, dist: 4.4, height: 2.3, look: 0.5 });
+const walk = createWalker(camera, { maxV: 8, dist: 4.6, height: 2.3, look: 0.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
 const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
 
 // ---------------- regole ----------------
 const GATE_PEN = 30, GATE_R = 5.5;                 // penalità per porta saltata (s), raggio per prenderla (m)
+const LIMIT = 300, END_D = 1575;                   // la corsa dura al massimo 5 minuti; arrivo a 1575 m, in piazza Andolfato
 const HIT = { bike: [3, 1.0, 'Bici! +3 s'], cone: [2, 0.6, 'Cono! +2 s'], pigeon: [2, 0.6, 'Piccioni! +2 s'] }; // [penalità s, fermo s, messaggio]
 const MEDALS = [['Oro', '#e3b23c', 0], ['Argento', '#c3c7cc', 0], ['Bronzo', '#c07a43', 0]]; // soglie in secondi, tarate sotto
-// pilota automatico che segue la pista e schiva: 532-548 s (oro); senza schivare: 578-605 s (argento)
-const TARGET = [555, 615, 690];
+// pilota automatico che segue la pista e schiva: 194-208 s (oro); senza schivare: 223-231 s (argento)
+const TARGET = [215, 245, 280];
 MEDALS.forEach((m, i) => (m[2] = TARGET[i]));
 
 // ---------------- percorso (x = est, y = nord; nel mondo 3D Z = -y) ----------------
@@ -89,6 +90,9 @@ const R = CITY.route.map((p) => p.slice()), cum = [0];
 for (let i = 1; i < R.length - 1;) { const a = R[i - 1], b = R[i], c = R[i + 1], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
   if (ux * vx + uy * vy < -0.5 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) { R.splice(i, 1); i = Math.max(1, i - 1); } else i++; }
 for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]));
+// la corsa usa solo il primo tratto della pista: taglio a END_D
+{ let i = 1; while (cum[i] < END_D) i++; const a = R[i - 1], b = R[i], t = (END_D - cum[i - 1]) / (cum[i] - cum[i - 1]);
+  R.length = i; R.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); cum.length = i; cum.push(END_D); }
 const LEN = cum[cum.length - 1];
 // punto della pista a distanza d dalla partenza: [x, y, ux, uy] con (ux, uy) direzione di marcia
 function routeAt(d) { let i = 1; while (i < R.length - 1 && cum[i] < d) i++; const a = R[i - 1], b = R[i], l = cum[i] - cum[i - 1] || 1, t = Math.max(0, Math.min(1, (d - cum[i - 1]) / l));
@@ -135,22 +139,25 @@ const coneGeo = (() => { const c = new THREE.ConeGeometry(0.22, 0.62, 12).transl
 const pigeonBody = new THREE.SphereGeometry(0.11, 10, 6).scale(1, 0.85, 1.6), pigeonHead = new THREE.SphereGeometry(0.06, 8, 6), wingGeo = new THREE.BoxGeometry(0.28, 0.015, 0.14).translate(0.14, 0, 0);
 const pigeonMat = M(0x8a8f99), neckMat = M(0x4f6f6a);
 const puddles = [], cones = [], pigeons = [];
-for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(puddleGeo, puddleMat); m.position.y = 0.08; scene.add(m); puddles.push({ m, x: 0, y: 0, r: 1, in: false }); }
-for (let i = 0; i < 18; i++) { const g = new THREE.Group(), c = new THREE.Mesh(coneGeo, coneMat); c.castShadow = true; g.add(c, new THREE.Mesh(stripeGeo, stripeMat)); scene.add(g); cones.push({ g, x: 0, y: 0, hit: false, fall: 0 }); }
-for (let i = 0; i < 10; i++) for (let j = 0; j < 4; j++) {
+const NFLOCK = 5;
+for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(puddleGeo, puddleMat); m.position.y = 0.08; scene.add(m); puddles.push({ m, x: 0, y: 0, r: 1, in: false }); }
+for (let i = 0; i < 8; i++) { const g = new THREE.Group(), c = new THREE.Mesh(coneGeo, coneMat); c.castShadow = true; g.add(c, new THREE.Mesh(stripeGeo, stripeMat)); scene.add(g); cones.push({ g, x: 0, y: 0, hit: false, fall: 0 }); }
+for (let i = 0; i < NFLOCK; i++) for (let j = 0; j < 4; j++) {
   const g = new THREE.Group(), b = new THREE.Mesh(pigeonBody, pigeonMat), h = new THREE.Mesh(pigeonHead, neckMat), wl = new THREE.Mesh(wingGeo, pigeonMat), wr = new THREE.Mesh(wingGeo, pigeonMat);
   b.position.y = 0.14; h.position.set(0, 0.25, 0.15); wl.position.set(0.06, 0.17, 0); wr.position.set(-0.06, 0.17, 0); wr.rotation.y = Math.PI; g.add(b, h, wl, wr); scene.add(g);
   pigeons.push({ g, wl, wr, flock: i, x: 0, y: 0, z: 0, vx: 0, vy: 0, fly: -1, hit: false });
 }
 function placeObstacles() {
-  const used = [], spot = (lo, hi, side) => { for (let n = 0; n < 40; n++) { const d = lo + rnd() * (hi - lo); if (nearGate(d) || used.some((u) => Math.abs(u - d) < 25)) continue; used.push(d);
+  const used = [], spot = (lo, hi, side) => { for (let n = 0; n < 40; n++) { const d = lo + rnd() * (hi - lo); if (nearGate(d) || used.some((u) => Math.abs(u - d) < 25)) continue;
+    const p0 = routeAt(d - 10), p1 = routeAt(d + 10); if (p0[2] * p1[2] + p0[3] * p1[3] < 0.9) continue; // niente ostacoli nascosti dietro una curva
+    used.push(d);
     const [x, y, ux, uy] = routeAt(d), off = (rnd() * 2 - 1) * side; return [x - uy * off, y + ux * off, d, ux, uy]; } return null; };
   const span = (LEN - 120) / puddles.length;
   puddles.forEach((p, i) => { const s = spot(80 + i * span, 80 + (i + 1) * span, 1.2); if (!s) { p.m.visible = false; p.x = 1e9; return; } p.x = s[0]; p.y = s[1]; p.r = 1.1 + rnd() * 0.7; p.in = false; p.m.visible = true; p.m.position.set(p.x, 0.08, -p.y); p.m.scale.set(p.r, 1, p.r * (0.7 + rnd() * 0.3)); p.m.rotation.y = rnd() * 3; });
   const cspan = (LEN - 120) / cones.length;
   cones.forEach((c, i) => { const s = spot(80 + i * cspan, 80 + (i + 1) * cspan, 1.8); c.hit = false; c.fall = 0; if (!s) { c.g.visible = false; c.x = 1e9; return; } c.x = s[0]; c.y = s[1]; c.g.visible = true; at(c.g, c.x, c.y, rnd() * 6); c.g.rotation.x = 0; });
-  const fspan = (LEN - 120) / 10, flocks = [];
-  for (let i = 0; i < 10; i++) flocks.push(spot(80 + i * fspan, 80 + (i + 1) * fspan, 0.6));
+  const fspan = (LEN - 120) / NFLOCK, flocks = [];
+  for (let i = 0; i < NFLOCK; i++) flocks.push(spot(80 + i * fspan, 80 + (i + 1) * fspan, 0.6));
   pigeons.forEach((p) => { const s = flocks[p.flock]; p.fly = -1; p.hit = false; if (!s) { p.g.visible = false; p.x = 1e9; return; }
     p.x = s[0] + (rnd() - 0.5) * 2.2; p.y = s[1] + (rnd() - 0.5) * 2.2; p.z = 0; p.g.visible = true; at(p.g, p.x, p.y, rnd() * 6); p.wl.rotation.z = p.wr.rotation.z = 0; });
 }
@@ -197,20 +204,22 @@ function start() {
   px = R0[0]; py = R0[1]; walk.face(startH); walk.speed = 0; time = 0; pen = 0; prog = 0; stun = 0; missed = 0; hits = 0; hitPen = 0; taken = 0; kinds = {};
   msgT = 0; msg.classList.remove('on'); playing = true; running = false; $('start').hidden = true; $('end').hidden = true; say('Via quando vuoi!', 1.6);
 }
-function finish() {
+function finish(late) {
   playing = false; running = false; const tot = time;
-  $('final').textContent = clock(tot);
+  $('final').textContent = clock(tot); $('endT').textContent = late ? 'Tempo scaduto' : 'Arrivo!';
+  if (late) { $('medal').style.setProperty('--m', 'transparent'); $('medal').textContent = 'Mancavano ' + Math.round(LEN - prog) + ' m all’arrivo';
+    $('detail').textContent = `Porte prese ${taken}/${NG}`; $('best').textContent = ''; $('end').hidden = false; $('again').focus(); return; }
   const md = MEDALS.find((m) => tot <= m[2]);
   $('medal').style.setProperty('--m', md ? md[1] : 'transparent'); $('medal').textContent = md ? ['Medaglia d\'oro', 'Medaglia d\'argento', 'Medaglia di bronzo'][MEDALS.indexOf(md)] : 'Niente medaglia: bronzo sotto ' + clock(MEDALS[2][2]);
   $('detail').textContent = `Porte prese ${taken}/${NG}` + (missed ? ` · saltate ${missed} (+${missed * GATE_PEN} s)` : '') + (hits ? ` · urti ${hits} (+${hitPen} s)` : ' · nessun urto');
-  let best = 0; try { best = Number(localStorage.getItem('joker.corsa.best')) || 0; } catch (e) { /* senza memoria non c'è record */ }
-  const rec = !best || tot < best; if (rec) { best = tot; try { localStorage.setItem('joker.corsa.best', String(best)); } catch (e) { /* va bene lo stesso */ } }
+  let best = 0; try { best = Number(localStorage.getItem('joker.corsa5.best')) || 0; } catch (e) { /* senza memoria non c'è record */ }
+  const rec = !best || tot < best; if (rec) { best = tot; try { localStorage.setItem('joker.corsa5.best', String(best)); } catch (e) { /* va bene lo stesso */ } }
   $('best').textContent = rec ? 'Nuovo record!' : 'Record: ' + clock(best); $('end').hidden = false; $('again').focus();
 }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
 // rimette Joker sulla pista dove era arrivato, non più avanti
 $('back').addEventListener('click', () => { const [x, y, ux, uy] = routeAt(prog); px = x; py = y; walk.face(heading(ux, uy)); });
-function bump(kind) { const [p, s, txt] = HIT[kind]; time += p; hitPen += p; hits++; kinds[kind] = (kinds[kind] || 0) + 1; stun = s; walk.speed = 0; say(txt); }
+function bump(kind) { if (!running) return; const [p, s, txt] = HIT[kind]; time += p; hitPen += p; hits++; kinds[kind] = (kinds[kind] || 0) + 1; stun = s; walk.speed = 0; say(txt); }
 
 function step(dt, draw = true) {
   t += dt;
@@ -228,9 +237,9 @@ function step(dt, draw = true) {
   px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
   const off = project(px, py, prog); prog = Math.max(prog - 60, off[0]);
   if (running) {
-    time += dt;
+    time += dt; if (time >= LIMIT) { time = LIMIT; say('Tempo scaduto!', 2); finish(true); }
     // porte: si prende passando vicino; se l'avanzamento la supera di 30 m senza passarci è saltata
-    for (const g of gates) if (g.state === 0) {
+    for (const g of gates) if (running && g.state === 0) {
       // la pista ripassa vicino ad alcune porte: conta solo se ci sei arrivato lungo il percorso
       if (Math.hypot(g.x - px, g.y - py) < GATE_R && Math.abs(prog - g.d) < 60) { g.state = 1; taken++; gateLook(g); panT = 1;
         if (g.last) { say('Arrivo!'); finish(); break; } say(g.k + '/' + NG + ' · ' + clock(time)); }
@@ -243,7 +252,7 @@ function step(dt, draw = true) {
   // movimento degli ostacoli
   for (const c of cones) if (c.hit && c.fall < 1) { c.fall = Math.min(1, c.fall + dt * 4); c.x += Math.sin(c.dir) * dt * 3 * (1 - c.fall); c.y -= Math.cos(c.dir) * dt * 3 * (1 - c.fall); at(c.g, c.x, c.y, c.dir); c.g.rotation.x = c.fall * 1.5; c.g.position.y = 0.12 * c.fall; }
   for (const p of pigeons) { if (!p.g.visible) continue;
-    if (p.fly < 0 && Math.hypot(p.x - px, p.y - py) < 4.5 && walk.speed > 1) { p.fly = 0; const a = Math.atan2(p.y - py, p.x - px) + (rnd() - 0.5); p.vx = Math.cos(a) * 3; p.vy = Math.sin(a) * 3; }
+    if (p.fly < 0 && Math.hypot(p.x - px, p.y - py) < 5.2 && walk.speed > 1) { p.fly = 0; const a = Math.atan2(p.y - py, p.x - px) + (rnd() - 0.5); p.vx = Math.cos(a) * 3; p.vy = Math.sin(a) * 3; }
     if (p.fly >= 0) { p.fly += dt; if (p.fly > 0.38) { p.z += dt * 2.6; p.x += p.vx * dt; p.y += p.vy * dt; } p.wl.rotation.z = Math.sin(t * 40) * 0.9; p.wr.rotation.z = -p.wl.rotation.z;
       if (p.z > 14) p.g.visible = false; at(p.g, p.x, p.y, Math.atan2(p.vx, -p.vy)); p.g.position.y = p.z; }
     else { p.g.children[1].position.y = 0.25 + 0.03 * Math.sin(t * 6 + p.x); } }
