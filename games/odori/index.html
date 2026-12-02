@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Joker · Caccia agli odori</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+  #count { left:12px; top:max(12px,env(safe-area-inset-top)); }
+  #count span { margin-left:10px; font-weight:600; color:var(--ink2); }
+  #nose { position:fixed; left:12px; top:calc(max(12px,env(safe-area-inset-top)) + 52px); width:min(300px, calc(100vw - 168px)); padding:8px 10px 6px; background:var(--glass); border:1px solid var(--line); border-radius:12px; pointer-events:none; }
+  #ntrack { height:10px; border-radius:5px; background:linear-gradient(90deg,#7fa8c9,#e3b23c,#d2552f); position:relative; }
+  #nmark { position:absolute; top:-4px; width:6px; height:18px; margin-left:-3px; border-radius:3px; background:#22302a; left:0; transition:left .2s; }
+  #nlab { margin-top:4px; font-size:13px; font-weight:600; color:var(--ink2); }
+  #sniff { position:fixed; left:0; right:0; margin-inline:auto; width:max-content; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 50px); display:flex; align-items:center; gap:8px;
+    font:inherit; font-size:16px; font-weight:700; color:#fff; background:var(--accent); border:0; border-radius:14px; min-height:48px; padding:8px 18px; cursor:pointer; }
+  #sniff:disabled { background:#8a9aa6; cursor:default; }
+  #arrow { width:22px; height:22px; flex:none; }
+  #street { left:0; right:0; margin-inline:auto; width:max-content; max-width:calc(100vw - 24px); bottom:max(16px,env(safe-area-inset-bottom)); font-weight:500; }
+  #map { position:fixed; right:12px; top:max(12px,env(safe-area-inset-top)); width:132px; height:132px; border-radius:14px; border:1px solid var(--line); background:#eef0e6; }
+  #osm { position:fixed; left:12px; bottom:max(6px,env(safe-area-inset-bottom)); font-size:12px; color:var(--ink2); background:var(--glass); padding:2px 6px; border-radius:6px; }
+  .medals { display:flex; justify-content:center; gap:14px; margin:0 0 14px; font-size:14px; font-weight:600; color:var(--ink2); font-variant-numeric:tabular-nums; }
+  .medals span::before, #medal::before { content:''; display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:50%; vertical-align:-1px; background:var(--m); border:1px solid rgba(0,0,0,.25); }
+  #medal { font-size:20px; font-weight:700; margin:0 0 8px; }
+  #medal::before { width:18px; height:18px; vertical-align:-2px; }
+  @media (max-width:520px) { #map { width:104px; height:104px; } #nose { width:calc(100vw - 148px); } #osm { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 104px); } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="pill" id="count">Odori<b id="cv">0/5</b><span id="tv">0:00</span></div>
+<div id="nose" aria-hidden="true"><div id="ntrack"><div id="nmark"></div></div><div id="nlab">Naso: freddo</div></div>
+<canvas id="map" width="264" height="264" aria-label="Mappa del quartiere"></canvas>
+<button id="sniff"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z" fill="#fff"/></svg><span id="sv">Annusa (spazio)</span></button>
+<div class="pill" id="street">Caserta</div>
+<div id="osm">© OpenStreetMap contributors</div>
+<div id="msg" role="status" aria-live="polite"></div>
+<div id="stick"><div id="knob"></div></div>
+
+<div class="over" id="start"><div class="card">
+  <h1>Caccia agli odori</h1>
+  <p>Nel quartiere ci sono 5 odori nascosti, uno alla volta. Il <strong>naso</strong> in alto dice se sei freddo o caldo; da vicino vedi le scie d'odore. Premi <strong>Annusa</strong>: Joker si ferma, fiuta e la freccia indica la strada per qualche secondo.</p>
+  <p>Hai al massimo <strong>5 minuti</strong>. <strong>Telefono:</strong> trascina il dito. <strong>PC:</strong> frecce o WASD, spazio per annusare.</p>
+  <div class="medals" id="targets"></div>
+  <button class="go" id="go">Cerca</button>
+</div></div>
+<div class="over" id="end" hidden><div class="card">
+  <h1 id="endT">Trovati tutti!</h1>
+  <div class="big" id="final">0:00</div>
+  <p id="medal"></p>
+  <p id="best"></p>
+  <button class="go" id="again">Cerca ancora</button>
+</div></div>
+<div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
+
+<script type="module">
+import * as THREE from '../../shared/three.module.min.js';
+import { createJoker } from '../../shared/joker.js';
+import { createStage, lowEnd } from '../../shared/stage.js';
+import { createControls } from '../../shared/controls.js';
+import { createWalker } from '../../shared/walker.js';
+import { buildCity } from '../../shared/city3d.js';
+import CITY from '../../shared/city.js';
+const $ = (id) => document.getElementById(id);
+const { renderer, scene, camera, follow } = createStage($('c'), { fog: [90, 420], far: 600, groundLight: 0x9a9a84 });
+const ctl = createControls($('c'), $('stick'), $('knob'));
+const walk = createWalker(camera, { maxV: 7, dist: 4.2, height: 2.3, look: 0.5 });
+const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
+const mctx = $('map').getContext('2d');
+const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
+
+// ---------------- regole ----------------
+const N = 5, FIND = 1.8, LIMIT = 300, SNIFF_T = 1.2, HINT_T = 3.5, COOL = 10;
+const ODORI = ['Salsiccia!', 'Pallina da tennis!', 'Un gatto è passato di qui!', 'Pizza caduta!', 'La ciabatta del vicino!', 'Un osso vecchio!', 'Formaggio!'];
+// pilota automatico con la freccia sempre accesa: 76-89 s; che annusa appena può e tira dritto tra un fiuto e l'altro: 94-130 s quando non si incastra
+const MEDALS = [['Oro', '#e3b23c', 110], ['Argento', '#c3c7cc', 160], ['Bronzo', '#c07a43', 220]];
+
+// ---------------- quartiere: griglia di 2 m attorno alla partenza, per sapere dove si arriva a piedi ----------------
+const R0 = CITY.route[0], CELL = 2, HALF = 110, GW = HALF * 2, OX = R0[0] - HALF * CELL, OY = R0[1] - HALF * CELL;
+const walkable = new Uint8Array(GW * GW);
+for (let j = 0; j < GW; j++) for (let i = 0; i < GW; i++) { const x = OX + (i + 0.5) * CELL, y = OY + (j + 0.5) * CELL; walkable[j * GW + i] = city.blocked(x, y) || city.blocked(x - 1, y - 1) || city.blocked(x + 1, y - 1) || city.blocked(x - 1, y + 1) || city.blocked(x + 1, y + 1) || x < BX0 + 8 || x > BX1 - 8 || y < BY0 + 8 || y > BY1 - 8 ? 0 : 1; }
+const cellOf = (x, y) => { const i = Math.floor((x - OX) / CELL), j = Math.floor((y - OY) / CELL); return i < 0 || j < 0 || i >= GW || j >= GW ? -1 : j * GW + i; };
+const cx = (c) => OX + ((c % GW) + 0.5) * CELL, cy = (c) => OY + (Math.floor(c / GW) + 0.5) * CELL;
+// distanza a piedi (in celle) da una cella a tutte le altre
+function flood(from) { const d = new Int32Array(GW * GW).fill(-1), q = new Int32Array(GW * GW); let h = 0, t = 0; d[from] = 0; q[t++] = from;
+  while (h < t) { const c = q[h++], i = c % GW; for (const n of [c - 1, c + 1, c - GW, c + GW]) { if (n < 0 || n >= GW * GW || (n === c - 1 && i === 0) || (n === c + 1 && i === GW - 1)) continue; if (walkable[n] && d[n] < 0) { d[n] = d[c] + 1; q[t++] = n; } } }
+  return d; }
+const start0 = cellOf(R0[0], R0[1]), reach = flood(start0);
+// candidati: celle raggiungibili vicino a una via con nome, con un po' di spazio libero attorno
+const cand = [];
+for (let c = 0; c < GW * GW; c += 3) if (reach[c] > 0 && city.streetAt(cx(c), cy(c)) && walkable[c - 1] && walkable[c + 1] && walkable[c - GW] && walkable[c + GW]) cand.push(c);
+
+// ---------------- odori: oggetto nascosto + scia di particelle ----------------
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const NP = 60, wispGeo = new THREE.BufferGeometry(), wispPos = new Float32Array(NP * 3), wispAge = new Float32Array(NP);
+wispGeo.setAttribute('position', new THREE.BufferAttribute(wispPos, 3));
+const wispTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const wisps = new THREE.Points(wispGeo, new THREE.PointsMaterial({ color: 0x9fd36a, size: 0.7, map: wispTex, transparent: true, opacity: 0.75, depthWrite: false }));
+wisps.frustumCulled = false; scene.add(wisps);
+const item = new THREE.Group(); { const m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.18, 0.07, 48, 8), new THREE.MeshStandardMaterial({ color: 0xd9844a, emissive: 0x5a2a10, roughness: 0.5 })); m.position.y = 0.4; m.castShadow = true; item.add(m); }
+scene.add(item);
+let src = null, field = null, srcList = [];
+function pickSources() {
+  srcList = []; let from = start0;
+  for (let k = 0; k < N; k++) {
+    const df = flood(from); let best = null;
+    for (let n = 0; n < 400 && !best; n++) { const c = cand[Math.floor(rnd() * cand.length)], w = df[c] * CELL, s = Math.hypot(cx(c) - cx(from), cy(c) - cy(from));
+      if (w > 70 && w < 150 && s > 45 && srcList.every((o) => Math.hypot(o.x - cx(c), o.y - cy(c)) > 40)) best = c; }
+    if (!best) best = cand[Math.floor(rnd() * cand.length)];
+    srcList.push({ c: best, x: cx(best), y: cy(best) }); from = best;
+  }
+}
+function setSource(k) { src = srcList[k]; field = flood(src.c); item.position.set(src.x, 0, -src.y); item.visible = false; for (let i = 0; i < NP; i++) wispAge[i] = rnd() * 4; }
+// direzione a piedi verso l'odore: segue la distanza a piedi scendendo per qualche cella
+function hint(x, y) { let c = cellOf(x, y);
+  if (c >= 0 && field[c] < 0) { let b = -1; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const n = c + dj * GW + di; if (n >= 0 && n < GW * GW && field[n] >= 0 && (b < 0 || field[n] < field[b])) b = n; } c = b; } // Joker attaccato a un muro
+  if (c < 0) return Math.atan2(src.x - x, -(src.y - y));
+  if (field[c] < 4) return Math.atan2(src.x - x, -(src.y - y));
+  for (let s = 0; s < 3; s++) { let b = c; for (const n of [c - 1, c + 1, c - GW, c + GW]) if (n >= 0 && n < GW * GW && field[n] >= 0 && field[n] < field[b]) b = n; c = b; }
+  return Math.atan2(cx(c) - x, -(cy(c) - y)); }
+
+// ---------------- stato ----------------
+const startH = Math.atan2(CITY.route[1][0] - R0[0], -(CITY.route[1][1] - R0[1]));
+let px = R0[0], py = R0[1], playing = false, got = 0, time = 0, nameT = 0, msgT = 0, panT = 0, t = 0, lastStreet = 'Caserta', sniff = 0, hintT = 0, cool = 0, sniffs = 0, wantSniff = false;
+const cv = $('cv'), tv = $('tv'), street = $('street'), msg = $('msg'), nmark = $('nmark'), nlab = $('nlab'), arrow = $('arrow'), sv = $('sv'), sb = $('sniff');
+const clock = (s) => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function say(s, dur = 1.5) { msg.textContent = s; msg.classList.add('on'); msgT = dur; }
+$('targets').innerHTML = MEDALS.map((m) => `<span style="--m:${m[1]}">${m[0]} ${clock(m[2])}</span>`).join('');
+function start() {
+  seed = (Date.now() % 2147483646) + 1; pickSources(); setSource(0);
+  px = R0[0]; py = R0[1]; walk.face(startH); walk.speed = 0; got = 0; time = 0; sniff = hintT = cool = 0; sniffs = 0;
+  cv.textContent = '0/' + N; msgT = 0; msg.classList.remove('on'); playing = true; $('start').hidden = true; $('end').hidden = true; say('Annusa per partire!', 1.6);
+}
+function finish(late) {
+  playing = false; $('final').textContent = clock(time); $('endT').textContent = late ? 'Tempo scaduto' : 'Trovati tutti!';
+  const md = !late && MEDALS.find((m) => time <= m[2]);
+  $('medal').style.setProperty('--m', md ? md[1] : 'transparent');
+  $('medal').textContent = late ? 'Odori trovati: ' + got + '/' + N : md ? ['Medaglia d’oro', 'Medaglia d’argento', 'Medaglia di bronzo'][MEDALS.indexOf(md)] : 'Niente medaglia: bronzo sotto ' + clock(MEDALS[2][2]);
+  let best = 0; try { best = Number(localStorage.getItem('joker.odori.best')) || 0; } catch (e) { /* senza memoria non c'è record */ }
+  if (!late) { const rec = !best || time < best; if (rec) { best = time; try { localStorage.setItem('joker.odori.best', String(best)); } catch (e) { /* va bene lo stesso */ } }
+    $('best').textContent = (rec ? 'Nuovo record! ' : 'Record: ' + clock(best) + ' · ') + 'annusate: ' + sniffs; } else $('best').textContent = best ? 'Record: ' + clock(best) : '';
+  $('end').hidden = false; $('again').focus();
+}
+$('go').addEventListener('click', start); $('again').addEventListener('click', start);
+const doSniff = () => { if (playing && cool <= 0 && sniff <= 0) wantSniff = true; };
+sb.addEventListener('click', doSniff); addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); doSniff(); } });
+
+function step(dt, draw = true) {
+  t += dt;
+  if (wantSniff) { wantSniff = false; sniff = SNIFF_T; cool = COOL; sniffs++; }
+  const was = sniff > 0; sniff = Math.max(0, sniff - dt); cool = Math.max(0, cool - dt);
+  hintT = Math.max(0, hintT - dt); if (was && sniff === 0) hintT = HINT_T;      // finito di fiutare: la freccia indica la strada
+  const [ix, iy] = ctl.read(); walk.steer(dt, ix, iy, playing && sniff === 0);
+  if (sniff > 0) walk.speed = 0;
+  const h = walk.heading, mx = Math.sin(h) * walk.speed * dt, my = -Math.cos(h) * walk.speed * dt, ox = px, oy = py;
+  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  // resta nel quartiere
+  px = Math.max(OX + 4, Math.min(OX + GW * CELL - 4, px)); py = Math.max(OY + 4, Math.min(OY + GW * CELL - 4, py));
+  const real = dt > 0 ? Math.hypot(px - ox, py - oy) / dt : 0;
+  const c = cellOf(px, py), wd = c >= 0 && field && field[c] >= 0 ? field[c] * CELL : 300;   // distanza a piedi dall'odore
+  if (playing) {
+    time += dt;
+    if (time >= LIMIT) { time = LIMIT; finish(true); }
+    else if (Math.hypot(src.x - px, src.y - py) < FIND) {
+      got++; cv.textContent = got + '/' + N; panT = 1.5; say(ODORI[Math.floor(rnd() * ODORI.length)]);
+      if (got === N) finish(false); else { setSource(got); hintT = 0; cool = 0; }
+    }
+  }
+  // scia: particelle che salgono dall'odore e vanno col vento; si vedono da vicino
+  const near = Math.max(0, 1 - wd / 60);
+  wisps.material.opacity = 0.8 * near; item.visible = playing && Math.hypot(src.x - px, src.y - py) < 6;
+  if (src) for (let i = 0; i < NP; i++) { wispAge[i] += dt; if (wispAge[i] > 4) wispAge[i] -= 4; const a = wispAge[i], k = i * 2.39996;
+    wispPos[i * 3] = src.x + Math.cos(k) * 0.5 + a * 1.2 + Math.sin(t * 1.3 + k) * 0.4; wispPos[i * 3 + 1] = 0.2 + a * 0.55; wispPos[i * 3 + 2] = -(src.y + Math.sin(k) * 0.5 + a * 0.5); }
+  wispGeo.attributes.position.needsUpdate = true; item.children[0].rotation.y = t * 2;
+  panT = Math.max(0, panT - dt);
+  joker.group.position.set(px, 0, -py); joker.group.rotation.y = h;
+  joker.update(dt, { speed: Math.min(walk.speed, real + 0.3), sit: false, turn: walk.turn, calm: sniff > 0, pant: panT > 0 ? 0.3 : null, ears: sniff > 0 ? 0 : walk.speed > 3 ? 0.6 : 0 });
+  if (sniff > 0) joker.head.rotation.x = 0.35 + 0.08 * Math.sin(t * 25);   // naso a terra
+  walk.follow(dt, px, -py);
+  follow(px, -py);
+  if (draw) {
+    nameT -= dt; if (nameT <= 0) { nameT = 0.3; const n = city.streetAt(px, py), pl = city.placeAt(px, py), txt = (n || lastStreet) + (pl ? ' · ' + pl : ''); if (n) lastStreet = n; if (txt !== street.textContent) street.textContent = txt; }
+    tv.textContent = clock(time);
+    const heat = Math.max(0, Math.min(1, 1 - (wd - 4) / 150)); nmark.style.left = (heat * 100).toFixed(1) + '%';
+    nlab.textContent = 'Naso: ' + (heat > 0.9 ? 'caldissimo!' : heat > 0.7 ? 'caldo' : heat > 0.45 ? 'tiepido' : heat > 0.2 ? 'fresco' : 'freddo');
+    const showArrow = hintT > 0 && playing; arrow.style.visibility = showArrow ? 'visible' : 'hidden';
+    if (showArrow) arrow.style.transform = `rotate(${walk.camYaw - hint(px, py)}rad)`;
+    sb.disabled = !playing || cool > 0; sv.textContent = sniff > 0 ? 'Joker annusa…' : hintT > 0 ? 'Di qua!' : cool > 0 ? 'Naso stanco ' + Math.ceil(cool) + ' s' : 'Annusa (spazio)';
+    if (msgT > 0) { msgT -= dt; if (msgT <= 0) msg.classList.remove('on'); }
+    city.drawMap(mctx, px, py, h, (g, toMap) => { const [a, b] = toMap(OX, OY), [e, f] = toMap(OX + GW * CELL, OY + GW * CELL); g.strokeStyle = 'rgba(201,79,79,.7)'; g.lineWidth = 3; g.strokeRect(a, f, e - a, b - f); });
+    renderer.render(scene, camera);
+  }
+}
+pickSources(); setSource(0); walk.face(startH);
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+window.__g = { step, inp: ctl.inp, start, blocked: city.blocked, cell: (x, y) => { const c = cellOf(x, y); return c < 0 ? null : [walkable[c], field[c]]; }, tp: (x, y) => { px = x; py = y; }, sniff: doSniff, hint: () => hint(px, py), src: () => src && { x: src.x, y: src.y },
+  st: () => ({ x: px, y: py, yaw: walk.camYaw, got, time, playing, sniffs, hintT, cool, street: street.textContent }) };
+</script>
+</body>
+</html>

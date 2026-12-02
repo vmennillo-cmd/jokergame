@@ -23,6 +23,7 @@ oppure `node serve.js`. Poi apri http://localhost:8000 . Serve un server perché
 - `games/passeggiata/` — gioco 2: passeggiata libera sulla pista ciclabile Caserta est – Macrico.
 - `games/raccolta/` — gioco 3: raccogliere 20 ossi lungo la pista ciclabile, a tempo libero, con record.
 - `games/corsa/` — gioco 4: corsa a tempo (massimo 5 minuti) da piazza Garibaldi a piazza Andolfato, con porte da non saltare, ostacoli e medaglie.
+- `games/odori/` — gioco 5: caccia a 5 odori nascosti nel quartiere della stazione, col naso caldo/freddo e il fiuto.
 - `modello/` — anteprima di Joker con confronto foto e cursori del muso.
 - `data/` — dati grezzi OpenStreetMap da cui è stata ricavata `shared/city.js`.
 - `serve.js` — server statico per l'avvio in locale (`npm start`).
