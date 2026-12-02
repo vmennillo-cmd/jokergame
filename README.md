@@ -14,10 +14,10 @@ oppure `node serve.js`. Poi apri http://localhost:8000 . Serve un server perché
 
 ## Struttura
 
-- `index.html` — elenco provvisorio dei giochi (la vera home è da fare).
+- `index.html` — home: Joker in 3D e l'elenco dei giochi con durata, record e medaglia.
 - `shared/` — codice comune a tutti i giochi:
   - `joker.js` — il modello di Joker costruito a codice, con animazioni. `three.module.min.js` — three.js r170.
-  - `stage.js` (renderer, luci, camera), `controls.js` (joystick e tastiera), `walker.js` (andatura di Joker e camera che lo segue), `ui.css` (stile comune).
+  - `stage.js` (renderer, luci, camera), `controls.js` (joystick e tastiera), `walker.js` (andatura di Joker e camera che lo segue), `ui.css` (stile comune), `medals.js` (medaglie e record).
   - `city.js` — la città già elaborata dai dati OpenStreetMap; `city3d.js` la costruisce in 3D e disegna la mappa.
 - `games/riporto/` — gioco 1: riporto nel prato.
 - `games/passeggiata/` — gioco 2: passeggiata libera sulla pista ciclabile Caserta est – Macrico.

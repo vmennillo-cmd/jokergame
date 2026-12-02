@@ -42,14 +42,14 @@
   <p>Nel quartiere ci sono 5 odori nascosti, uno alla volta. Il <strong>naso</strong> in alto dice se sei freddo o caldo; da vicino vedi le scie d'odore. Premi <strong>Annusa</strong>: Joker si ferma, fiuta e la freccia indica la strada per qualche secondo.</p>
   <p>Hai al massimo <strong>5 minuti</strong>. <strong>Telefono:</strong> trascina il dito. <strong>PC:</strong> frecce o WASD, spazio per annusare.</p>
   <div class="medals" id="targets"></div>
-  <button class="go" id="go">Cerca</button>
+  <div class="acts"><button class="go" id="go">Cerca</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
 <div class="over" id="end" hidden><div class="card">
   <h1 id="endT">Trovati tutti!</h1>
   <div class="big" id="final">0:00</div>
   <p id="medal"></p>
   <p id="best"></p>
-  <button class="go" id="again">Cerca ancora</button>
+  <div class="acts"><button class="go" id="again">Cerca ancora</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
 <div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
 
@@ -61,6 +61,7 @@ import { createControls } from '../../shared/controls.js';
 import { createWalker } from '../../shared/walker.js';
 import { buildCity } from '../../shared/city3d.js';
 import CITY from '../../shared/city.js';
+import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [90, 420], far: 600, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
@@ -72,8 +73,7 @@ const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
 // ---------------- regole ----------------
 const N = 5, FIND = 1.8, LIMIT = 300, SNIFF_T = 1.2, HINT_T = 3.5, COOL = 10;
 const ODORI = ['Salsiccia!', 'Pallina da tennis!', 'Un gatto è passato di qui!', 'Pizza caduta!', 'La ciabatta del vicino!', 'Un osso vecchio!', 'Formaggio!'];
-// pilota automatico con la freccia sempre accesa: 76-89 s; che annusa appena può e tira dritto tra un fiuto e l'altro: 94-130 s quando non si incastra
-const MEDALS = [['Oro', '#e3b23c', 110], ['Argento', '#c3c7cc', 160], ['Bronzo', '#c07a43', 220]];
+const MEDALS = medals('odori');                    // soglie in shared/medals.js
 
 // ---------------- quartiere: griglia di 2 m attorno alla partenza, per sapere dove si arriva a piedi ----------------
 const R0 = CITY.route[0], CELL = 2, HALF = 110, GW = HALF * 2, OX = R0[0] - HALF * CELL, OY = R0[1] - HALF * CELL;

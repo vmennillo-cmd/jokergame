@@ -47,7 +47,7 @@
   <p>Mezza pista ciclabile: da piazza Garibaldi lungo via Verdi, via Renella e via Unità Italiana fino all'arrivo in piazza Andolfato. Hai al massimo <strong>5 minuti</strong>. Passa da tutte le porte: chi ne salta una prende <strong>30 secondi</strong> di penalità. Bici contromano, coni e piccioni fanno perdere tempo; le pozzanghere rallentano.</p>
   <p>Il cronometro parte quando Joker si muove. <strong>Telefono:</strong> trascina il dito. <strong>PC:</strong> frecce o WASD.</p>
   <div class="medals" id="targets"></div>
-  <button class="go" id="go">Pronti</button>
+  <div class="acts"><button class="go" id="go">Pronti</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
 <div class="over" id="end" hidden><div class="card">
   <h1 id="endT">Arrivo!</h1>
@@ -55,7 +55,7 @@
   <p id="medal"></p>
   <p id="detail"></p>
   <p id="best"></p>
-  <button class="go" id="again">Corri ancora</button>
+  <div class="acts"><button class="go" id="again">Corri ancora</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
 <div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
 
@@ -67,6 +67,7 @@ import { createControls } from '../../shared/controls.js';
 import { createWalker } from '../../shared/walker.js';
 import { buildCity } from '../../shared/city3d.js';
 import CITY from '../../shared/city.js';
+import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
@@ -79,10 +80,7 @@ const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
 const GATE_PEN = 30, GATE_R = 5.5;                 // penalità per porta saltata (s), raggio per prenderla (m)
 const LIMIT = 300, END_D = 1575;                   // la corsa dura al massimo 5 minuti; arrivo a 1575 m, in piazza Andolfato
 const HIT = { bike: [3, 1.0, 'Bici! +3 s'], cone: [2, 0.6, 'Cono! +2 s'], pigeon: [2, 0.6, 'Piccioni! +2 s'] }; // [penalità s, fermo s, messaggio]
-const MEDALS = [['Oro', '#e3b23c', 0], ['Argento', '#c3c7cc', 0], ['Bronzo', '#c07a43', 0]]; // soglie in secondi, tarate sotto
-// pilota automatico che segue la pista e schiva: 194-208 s (oro); senza schivare: 223-231 s (argento)
-const TARGET = [215, 245, 280];
-MEDALS.forEach((m, i) => (m[2] = TARGET[i]));
+const MEDALS = medals('corsa');                    // soglie in shared/medals.js
 
 // ---------------- percorso (x = est, y = nord; nel mondo 3D Z = -y) ----------------
 // CITY.route ha tre piccoli vicoli ciechi (va e torna di pochi metri): li tolgo, se no avanzamento e pilota si incastrano
