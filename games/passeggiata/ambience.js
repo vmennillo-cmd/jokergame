@@ -1,0 +1,120 @@
+// Paesaggio sonoro locale. Il contesto nasce solo dal pulsante dell'audio.
+export function createAmbience() {
+  let ctx, master, wind, shore, swell, spray, enabled=false, paused=false, suspendTimer;
+  let untilWave=0, untilSong=2, untilGust=0, lastDistance=-1;
+  const range=(a,b)=>a+(b-a)*Math.random();
+
+  function init() {
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain();
+    master.gain.value=0;
+    master.connect(ctx.destination);
+    shore=ctx.createGain();
+    shore.gain.value=0;
+    shore.connect(master);
+
+    // Un'unica riserva di rumore. Ogni strato ne legge una sezione diversa.
+    const noise=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);
+    const samples=noise.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=range(-1,1);
+    function layer(type,hz,level,pan,output) {
+      const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+      const gain=ctx.createGain(),panner=ctx.createStereoPanner();
+      source.buffer=noise;
+      source.loop=true;
+      source.playbackRate.value=range(.9,1.1);
+      filter.type=type;
+      filter.frequency.value=hz;
+      filter.Q.value=.72;
+      gain.gain.value=level;
+      panner.pan.value=pan;
+      source.connect(filter).connect(gain).connect(panner).connect(output);
+      source.start(0,range(0,5));
+      return gain.gain;
+    }
+    wind=layer('lowpass',400,.19,-.25,master);
+    layer('bandpass',900,.031,.45,master);
+    layer('lowpass',680,.12,.08,shore);
+    swell=layer('bandpass',1500,.013,-.27,shore);
+    spray=layer('bandpass',3400,.002,.32,shore);
+  }
+
+  // Fischi brevi, legati e leggermente irregolari, come il canto del merlo.
+  function song(now) {
+    const pan=range(-.88,.88),base=range(1430,2000),volume=range(.009,.021);
+    const phrase=Math.random()<.6
+      ? [[1,1.28,1.15,.18],[1.35,1.24,.97,.15],[1.18,1.52,1.64,.11],[1.43,1.37,1.22,.13]]
+      : [[1.63,1.34,1.17,.12],[1.1,1.28,1.52,.21]];
+    let t=now+.018;
+    for(const [a,b,c,length] of phrase) {
+      const note=ctx.createOscillator(),gain=ctx.createGain(),panner=ctx.createStereoPanner();
+      const dur=length*range(.85,1.23);
+      panner.pan.value=pan;
+      note.frequency.setValueAtTime(base*a,t);
+      note.frequency.exponentialRampToValueAtTime(base*b,t+.58*dur);
+      note.frequency.exponentialRampToValueAtTime(base*c,t+dur);
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(volume*range(.55,1),t+dur*.23);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
+      note.connect(gain).connect(panner).connect(master);
+      note.start(t);
+      note.stop(t+dur);
+      t+=dur+range(.025,.11);
+    }
+  }
+
+  function sync() {
+    if(!ctx)return;
+    clearTimeout(suspendTimer);
+    const live=enabled&&!paused;
+    master.gain.setTargetAtTime(live ? .82 : 0,ctx.currentTime,live ? .17 : .018);
+    if(live)return ctx.resume();
+    // Il breve rilascio evita uno scatto. Poi l'audio non usa più la CPU.
+    suspendTimer=setTimeout(()=>ctx.suspend().catch(()=>{}),130);
+  }
+
+  return {
+    async toggle() {
+      try {
+        if(!ctx)init();
+        enabled=!enabled;
+        await sync();
+      } catch {
+        enabled=false;
+        sync();
+      }
+      return enabled;
+    },
+    pause(value) {
+      paused=value;
+      sync()?.catch(()=>{});
+    },
+    update(dt,distance) {
+      if(!enabled||paused)return;
+      const now=ctx.currentTime;
+      const d=Math.max(0,distance);
+      if(Math.abs(lastDistance-d)>.12) {
+        shore.gain.setTargetAtTime(1/(1+.08*d*d),now,.28);
+        lastDistance=d;
+      }
+      if((untilGust-=dt)<=0) {
+        wind.setTargetAtTime(range(.10,.28),now,range(.9,2.1));
+        untilGust=range(1.7,4.2);
+      }
+      if((untilWave-=dt)<=0) {
+        const crest=now+range(.26,.64);
+        swell.setValueAtTime(.013,now);
+        swell.linearRampToValueAtTime(range(.058,.096),crest);
+        swell.exponentialRampToValueAtTime(.013,crest+.95);
+        spray.setValueAtTime(.002,crest-.17);
+        spray.linearRampToValueAtTime(range(.013,.029),crest+.08);
+        spray.exponentialRampToValueAtTime(.002,crest+.58);
+        untilWave=range(1.7,3.8);
+      }
+      if((untilSong-=dt)<=0) {
+        song(now);
+        untilSong=range(5,15);
+      }
+    }
+  };
+}

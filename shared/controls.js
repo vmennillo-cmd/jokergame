@@ -9,9 +9,16 @@ export function createControls(canvas, stick, knob) {
     inp.x = dx; inp.y = -dy; knob.style.transform = `translate(${dx * 34}px,${dy * 34}px)`; });
   const rel = (e) => { if (e.pointerId !== sid) return; sid = null; inp.x = inp.y = 0; stick.style.display = 'none'; };
   canvas.addEventListener('pointerup', rel); canvas.addEventListener('pointercancel', rel);
-  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.code));
   const K = (...c) => c.some((k) => keys.has(k));
   // joystick + tastiera
   const read = () => [inp.x + (K('ArrowRight', 'KeyD') ? 1 : 0) - (K('ArrowLeft', 'KeyA') ? 1 : 0), inp.y + (K('ArrowUp', 'KeyW') ? 1 : 0) - (K('ArrowDown', 'KeyS') ? 1 : 0)];
-  return { inp, read };
+  function clear(){
+    keys.clear();
+    const id=sid;sid=null;inp.x=inp.y=0;stick.style.display='none';
+    if(id!==null && canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
+  }
+  canvas.addEventListener('lostpointercapture',rel);
+  addEventListener('blur',clear);
+  return { inp, read, clear };
 }

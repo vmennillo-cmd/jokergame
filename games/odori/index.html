@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Joker · Caccia agli odori</title>
@@ -55,7 +56,8 @@
 
 <script type="module">
 import * as THREE from '../../shared/three.module.min.js';
-import { createJoker } from '../../shared/joker.js';
+import { prop } from '../../shared/props.js';
+import { createJoker } from '../../shared/dog.js';
 import { createStage, lowEnd } from '../../shared/stage.js';
 import { createControls } from '../../shared/controls.js';
 import { createWalker } from '../../shared/walker.js';
@@ -68,7 +70,14 @@ const ctl = createControls($('c'), $('stick'), $('knob'));
 const walk = createWalker(camera, { maxV: 7, dist: 4.2, height: 2.3, look: 0.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
-const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
+const button = $('go'), caption = button.textContent;
+button.disabled = true;
+button.textContent = 'Carico Joker…';
+const joker = await createJoker({ detail: lowEnd ? 0.7 : 1 });
+scene.add(joker.group);
+button.disabled = false;
+button.textContent = caption;
+document.documentElement.dataset.joker = joker.tripo ? 'tripo' : 'classico';
 
 // ---------------- regole ----------------
 const N = 5, FIND = 1.8, LIMIT = 300, SNIFF_T = 1.2, HINT_T = 3.5, COOL = 10;
@@ -100,6 +109,49 @@ const wisps = new THREE.Points(wispGeo, new THREE.PointsMaterial({ color: 0x9fd3
 wisps.frustumCulled = false; scene.add(wisps);
 const item = new THREE.Group(); { const m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.18, 0.07, 48, 8), new THREE.MeshStandardMaterial({ color: 0xd9844a, emissive: 0x5a2a10, roughness: 0.5 })); m.position.y = 0.4; m.castShadow = true; item.add(m); }
 scene.add(item);
+// L'ordine viene estratto all'inizio. Il messaggio corrisponde sempre all'oggetto.
+const token = item.children[0], objects = new Map();
+let scent = 0, order = [];
+function showScent() {
+  const active = objects.get(scent);
+  token.visible = !active;
+  for (const obj of objects.values()) obj.visible = obj === active;
+}
+function register(index, obj) {
+  obj.position.y = .42;
+  item.add(obj);
+  objects.set(index, obj);
+  showScent();
+}
+for (const [index, id, size] of [[0,'salsiccia',.62],[1,'palla',.4],[3,'pizza',.62],[4,'pantofola',.57],[5,'osso',.56]]) {
+  prop(id, obj => {
+    const box = new THREE.Box3().setFromObject(obj);
+    obj.scale.setScalar(size / Math.max(...box.getSize(new THREE.Vector3()).toArray()));
+    obj.castShadow = true;
+    if (id === 'pizza') obj.rotation.x = .58;
+    register(index, obj);
+  });
+}
+// Impronta di gatto e formaggio per i due indizi senza GLB.
+const paw = new THREE.Group();
+for (const [x,y,w,h] of [[0,-.055,.15,.11],[-.177,.066,.048,.067],[-.067,.14,.05,.077],[.067,.14,.05,.077],[.177,.066,.048,.067]]) {
+  const pad = new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:0xb86c43}));
+  pad.scale.set(w,h,.06); pad.position.set(x,y,0); paw.add(pad);
+}
+register(2,paw);
+const wedge = new THREE.Shape();
+wedge.moveTo(-.26,-.2); wedge.lineTo(.26,-.2);
+wedge.quadraticCurveTo(.29,-.06,0,.32); wedge.closePath();
+const cheese = new THREE.Mesh(
+  new THREE.ExtrudeGeometry(wedge,{depth:.19,bevelSegments:2,bevelSize:.014,bevelThickness:.016}),
+  new THREE.MeshStandardMaterial({color:0xffbe38})
+);
+cheese.geometry.center(); cheese.rotation.x = -Math.PI/2;
+for (const [x,y,r] of [[-.12,-.16,.037],[.09,-.13,.052],[0,.05,.04]]) {
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(r,12),new THREE.MeshBasicMaterial({color:0xd68120}));
+  spot.position.set(x,y,.112); cheese.add(spot);
+}
+register(6,cheese);
 let src = null, field = null, srcList = [];
 function pickSources() {
   srcList = []; let from = start0;
@@ -111,7 +163,17 @@ function pickSources() {
     srcList.push({ c: best, x: cx(best), y: cy(best) }); from = best;
   }
 }
-function setSource(k) { src = srcList[k]; field = flood(src.c); item.position.set(src.x, 0, -src.y); item.visible = false; for (let i = 0; i < NP; i++) wispAge[i] = rnd() * 4; }
+function setSource(k) {
+  if (!k) {
+    order = ODORI.map((_,i) => i);
+    for (let i=order.length-1;i>0;i--) {
+      const j = Math.floor(rnd()*(i+1));
+      [order[i],order[j]] = [order[j],order[i]];
+    }
+  }
+  scent = order[k];
+  showScent();
+  src = srcList[k]; field = flood(src.c); item.position.set(src.x, 0, -src.y); item.visible = false; for (let i = 0; i < NP; i++) wispAge[i] = rnd() * 4; }
 // direzione a piedi verso l'odore: segue la distanza a piedi scendendo per qualche cella
 function hint(x, y) { let c = cellOf(x, y);
   if (c >= 0 && field[c] < 0) { let b = -1; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const n = c + dj * GW + di; if (n >= 0 && n < GW * GW && field[n] >= 0 && (b < 0 || field[n] < field[b])) b = n; } c = b; } // Joker attaccato a un muro
@@ -129,7 +191,7 @@ function say(s, dur = 1.5) { msg.textContent = s; msg.classList.add('on'); msgT 
 $('targets').innerHTML = MEDALS.map((m) => `<span style="--m:${m[1]}">${m[0]} ${clock(m[2])}</span>`).join('');
 function start() {
   seed = (Date.now() % 2147483646) + 1; pickSources(); setSource(0);
-  px = R0[0]; py = R0[1]; walk.face(startH); walk.speed = 0; got = 0; time = 0; sniff = hintT = cool = 0; sniffs = 0;
+  px = R0[0]; py = R0[1]; walk.face(startH); walk.speed = 0; got = 0; time = 0; sniff = hintT = cool = 0; sniffs = 0; wantSniff=false;
   cv.textContent = '0/' + N; msgT = 0; msg.classList.remove('on'); playing = true; $('start').hidden = true; $('end').hidden = true; say('Annusa per partire!', 1.6);
 }
 function finish(late) {
@@ -144,9 +206,10 @@ function finish(late) {
 }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
 const doSniff = () => { if (playing && cool <= 0 && sniff <= 0) wantSniff = true; };
-sb.addEventListener('click', doSniff); addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); doSniff(); } });
+sb.addEventListener('click', doSniff); addEventListener('keydown', (e) => { if (playing && e.code === 'Space' && !e.repeat && !e.target.closest('#pauseGame')) { e.preventDefault(); doSniff(); } });
 
 function step(dt, draw = true) {
+  if(session.paused)return;
   t += dt;
   if (wantSniff) { wantSniff = false; sniff = SNIFF_T; cool = COOL; sniffs++; }
   const was = sniff > 0; sniff = Math.max(0, sniff - dt); cool = Math.max(0, cool - dt);
@@ -163,7 +226,7 @@ function step(dt, draw = true) {
     time += dt;
     if (time >= LIMIT) { time = LIMIT; finish(true); }
     else if (Math.hypot(src.x - px, src.y - py) < FIND) {
-      got++; cv.textContent = got + '/' + N; panT = 1.5; say(ODORI[Math.floor(rnd() * ODORI.length)]);
+      got++; cv.textContent = got + '/' + N; panT = 1.5; say(ODORI[scent]);
       if (got === N) finish(false); else { setSource(got); hintT = 0; cool = 0; }
     }
   }
@@ -172,11 +235,11 @@ function step(dt, draw = true) {
   wisps.material.opacity = 0.8 * near; item.visible = playing && Math.hypot(src.x - px, src.y - py) < 6;
   if (src) for (let i = 0; i < NP; i++) { wispAge[i] += dt; if (wispAge[i] > 4) wispAge[i] -= 4; const a = wispAge[i], k = i * 2.39996;
     wispPos[i * 3] = src.x + Math.cos(k) * 0.5 + a * 1.2 + Math.sin(t * 1.3 + k) * 0.4; wispPos[i * 3 + 1] = 0.2 + a * 0.55; wispPos[i * 3 + 2] = -(src.y + Math.sin(k) * 0.5 + a * 0.5); }
-  wispGeo.attributes.position.needsUpdate = true; item.children[0].rotation.y = t * 2;
+  wispGeo.attributes.position.needsUpdate = true; item.rotation.y = t * 1.65;
   panT = Math.max(0, panT - dt);
   joker.group.position.set(px, 0, -py); joker.group.rotation.y = h;
   joker.update(dt, { speed: Math.min(walk.speed, real + 0.3), sit: false, turn: walk.turn, calm: sniff > 0, pant: panT > 0 ? 0.3 : null, ears: sniff > 0 ? 0 : walk.speed > 3 ? 0.6 : 0 });
-  if (sniff > 0) joker.head.rotation.x = 0.35 + 0.08 * Math.sin(t * 25);   // naso a terra
+  if (sniff > 0 && !joker.tripo) joker.head.rotation.x = 0.35 + 0.08 * Math.sin(t * 25);   // naso a terra
   walk.follow(dt, px, -py);
   follow(px, -py);
   if (draw) {
@@ -193,11 +256,10 @@ function step(dt, draw = true) {
   }
 }
 pickSources(); setSource(0); walk.face(startH);
-let last = performance.now();
-function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
-requestAnimationFrame(loop);
+import { runGame } from '../../shared/session.js';
+const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Caccia agli odori'});
 window.__g = { step, inp: ctl.inp, start, blocked: city.blocked, cell: (x, y) => { const c = cellOf(x, y); return c < 0 ? null : [walkable[c], field[c]]; }, tp: (x, y) => { px = x; py = y; }, sniff: doSniff, hint: () => hint(px, py), src: () => src && { x: src.x, y: src.y },
-  st: () => ({ x: px, y: py, yaw: walk.camYaw, got, time, playing, sniffs, hintT, cool, street: street.textContent }) };
+  st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, got, time, playing, sniffs, hintT, cool, street: street.textContent }) };
 </script>
 </body>
 </html>

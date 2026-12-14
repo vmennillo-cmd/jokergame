@@ -420,6 +420,17 @@ export function createJoker(opts = {}) {
 
   function update(dt, st = {}) {
     lastSt = st;
+    // Le due soste hanno le stesse durate delle azioni del rig di Joker 4.
+    const relief=st.clip==='Pipì'||st.clip==='Cacca';
+    if(st.clip!==S.clip || st.firstFrame){S.clip=st.clip;S.elapsed=0}
+    const duration=st.clip==='Pipì'?3.8:4.8;
+    S.elapsed=relief?(st.clipTime??((S.elapsed+dt)%duration)):0;
+    const pulse=(a,b,c,d)=>sstep(a,b,S.elapsed)*(1-sstep(c,d,S.elapsed));
+    const sniff=relief?pulse(.02,.47,.68,1.08):0;
+    const lifted=st.clip==='Pipì'?pulse(.84,1.48,duration-.86,duration-.25):0;
+    const squat=st.clip==='Cacca'?pulse(.82,1.57,duration-.99,duration-.23):0;
+    const pose=lifted+squat;
+    body.position.x=-.028*lifted;
     const speed = st.speed || 0;                       // m/s
     const sitT = st.sit && speed < 0.05 ? 1 : 0;
     const turn = st.turn || 0;                         // -1..1, piega il corpo in curva
@@ -459,6 +470,28 @@ export function createJoker(opts = {}) {
       L.up.rotation.z = L.sx * lerp(0.02, 0.32, s);
     }
 
+    if(relief){
+      body.position.y-=.016*squat+.011*lifted+.014*sniff;
+      body.rotation.x-=.305*squat;
+      body.rotation.z+=.071*lifted;
+      for(const side of ['l','r']){
+        const f=legs['f'+side],h=legs['h'+side];
+        f.up.rotation.x+=.22*squat+.11*sniff+.13*pose;
+        f.lo.rotation.x-=.12*pose+.21*sniff;
+        f.pw.rotation.x+=.075*squat+.1*sniff;
+        h.up.rotation.x-=.59*squat;
+        h.up.rotation.z+=h.sx*.13*squat;
+        h.lo.rotation.x+=1.11*squat;
+        h.mt.rotation.x-=.56*squat;
+        h.pw.rotation.x+=.35*squat;
+      }
+      legs.hr.up.rotation.z+=1.07*lifted;
+      legs.hr.up.rotation.x-=.22*lifted;
+      legs.hr.lo.rotation.x+=.52*lifted;
+      legs.hr.mt.rotation.x-=.24*lifted;
+      legs.hr.pw.rotation.x+=.32*lifted;
+    }
+
     // collo e testa
     const calm = st.calm ? 0.1 : 1;                    // calm: da fermo tiene la testa quasi immobile (confronto con le foto)
     const look = (1 - m) * 0.22 * calm * Math.sin(t * 0.55) + turn * 0.35;
@@ -468,10 +501,16 @@ export function createJoker(opts = {}) {
     head.rotation.y = look * 0.6;
     head.rotation.z = (1 - m) * 0.14 * calm * Math.sin(t * 0.37 + 1) * (1 - s * 0.3);
 
+    if(relief){
+      neck.rotation.x+=1.11*sniff+.56*squat;
+      head.rotation.x-=.21*sniff+.08*squat;
+      head.rotation.y+=.31*pose;
+    }
+
     // bocca: da fermo alterna bocca chiusa e respiro a lingua fuori; in movimento ansima
     const pant = 0.5 + 0.5 * Math.sin(t * (9 + 6 * r));
     const idle = 0.6 * sstep(-0.3, 0.3, Math.sin(t * 0.42 + 0.9));
-    const open = st.pant != null ? st.pant : Math.max(idle * (1 - m), m * (0.6 + 0.4 * r));   // 0 = chiusa, 1 = ansima
+    const open = relief ? 0 : st.pant != null ? st.pant : Math.max(idle * (1 - m), m * (0.6 + 0.4 * r));   // 0 = chiusa, 1 = ansima
     S.open = damp(S.open, open, 4, dt);
     if (jaw) {
       jaw.rotation.x = -0.012 + S.open * (0.27 + 0.05 * pant) + 0.008 * (1 - S.open) * (0.5 + 0.5 * Math.sin(t * 2.2));
@@ -501,6 +540,8 @@ export function createJoker(opts = {}) {
     const wagAmp = lerp(0.55, 0.22, m) * (1 - 0.3 * s), wagF = lerp(8.5, 5, m);
     tailBase.rotation.y = wagAmp * Math.sin(t * wagF);
     tailBase.rotation.x = lerp(lerp(0.22, 0.85, m), 1.45, r * m) * (1 - s) + 2.0 * s;
+    tailBase.rotation.x+=1.25*lifted+1.77*squat;
+    tailBase.rotation.y*=1-.8*pose;
     for (let i = 1; i < tail.length; i++) {
       tail[i].rotation.z = wagAmp * 0.45 * Math.sin(t * wagF - i * 0.55);
       tail[i].rotation.x = lerp(0.035, 0.04, r * m) * (1 - s) + 0.02 * s + m * 0.05 * Math.sin(ph * 2 - i * 0.5);

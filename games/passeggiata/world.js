@@ -1,0 +1,83 @@
+import * as T from '../../shared/three.module.min.js';
+import {createJoker,choice} from '../../shared/dog.js';
+import {floorY,makeTerrain,clamp} from './terrain.js';
+import {createScenery} from './scenery.js';
+import {addLake} from './lake.js';
+
+export async function makeWorld(canvas){
+  const compact=matchMedia('(pointer:coarse)').matches||innerWidth<740;
+  const renderer=new T.WebGLRenderer({canvas,antialias:!compact||choice()==="classico",powerPreference:'high-performance'});
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.05,780);
+  scene.fog=new T.FogExp2(0xaecde5,.00455);
+  const sun=new T.DirectionalLight(0xfff0d7,2.74);
+  sun.shadow.mapSize.setScalar(compact?1024:2048);
+  sun.castShadow=true;
+  const radius=compact?19:26;
+  Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:.5,far:132});
+  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.023;sun.shadow.bias=-.00022;
+  scene.add(new T.HemisphereLight(0xd3e6ff,0xa59376,1.48),sun,sun.target);
+  const [maps,dog]=await Promise.all([makeTerrain(scene,compact),createJoker({detail:compact&&choice()==="classico"?.63:1})]);
+  const scenery=createScenery(scene,maps,compact);
+  const lake=addLake(scene,renderer,compact);
+  document.documentElement.dataset.joker=dog.tripo?'tripo':'classico';
+  // Le ombre della vegetazione restano ferme fra un settore e l'altro.
+  // Una penombra aderente al terreno si muove con il cane.
+  dog.group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
+  const footprint=new T.Group();
+  scene.add(footprint);footprint.add(dog.group);
+  const disc=document.createElement('canvas');disc.width=disc.height=128;
+  const g=disc.getContext('2d'),grad=g.createRadialGradient(64,64,3,64,64,64);
+  grad.addColorStop(0,'rgba(24,16,7,.66)');grad.addColorStop(.58,'rgba(23,21,11,.4)');grad.addColorStop(1,'rgba(26,35,12,0)');
+  g.fillStyle=grad;g.fillRect(0,0,128,128);
+  const shadow=new T.Mesh(new T.PlaneGeometry(.61,1.12),new T.MeshBasicMaterial({map:new T.CanvasTexture(disc),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
+  shadow.rotation.x=-Math.PI*.5;shadow.position.y=.019;footprint.add(shadow);
+  let quality=1;
+  function size(){
+    const w=innerWidth,h=innerHeight;
+    renderer.setPixelRatio(quality*Math.min(compact?1.4:1.75,devicePixelRatio,Math.sqrt((compact?1.13e6:2.1e6)/w/h)));
+    renderer.setSize(w,h,false);camera.aspect=w/h;
+    camera.fov=camera.aspect<.82?65:camera.aspect>2?50:54;
+    camera.updateProjectionMatrix();
+  }
+  size();addEventListener('resize',size);
+  let tx=Infinity,tz=Infinity;
+  function place(dt,state){
+    const {x,z,heading,speed}=state;
+    const h=floorY(x,z);
+    footprint.position.set(x,h+.007,z);
+    const fx=Math.sin(heading)*.23,fz=Math.cos(heading)*.23;
+    const pitch=clamp(Math.atan2(floorY(x-fx,z-fz)-floorY(x+fx,z+fz),.46),-.42,.42);
+    const tilt=clamp(Math.atan2(floorY(x+fz,z-fx)-floorY(x-fz,z+fx),.46),-.32,.32);
+    footprint.rotation.set(pitch,heading,tilt,'YXZ');
+    dog.update(dt,{clip:state.clip,clipTime:state.clipTime,speed,pant:true,calm:state.sniff>0,turn:state.turn});
+    if(Math.hypot(tx-x,tz-z)>8){
+      tx=x;tz=z;sun.target.position.set(x,h,z);sun.position.set(x-47,h+52,z+20);
+      renderer.shadowMap.needsUpdate=true;
+    }
+  }
+  const {obstacles}=scenery;
+  function render(time,state){
+    const {x,z,yaw,pitch,distance}=state;
+    const dx=Math.sin(yaw),dz=-Math.cos(yaw);
+    const h=floorY(x,z)+.31;
+    let length=distance*Math.cos(pitch);
+    // Ritrai la camera se un tronco si interpone tra l'obiettivo e Joker.
+    for(const obs of obstacles){
+      const vx=x-obs.x,vz=z-obs.z,k=vx*dx+vz*dz;
+      if(k<.1||k>length+obs.r||Math.abs(vx*dz-vz*dx)>obs.r+.17)continue;
+      if(floorY(obs.x,obs.z)+obs.h>h+k*Math.tan(pitch)-.04)length=Math.min(length,Math.max(.66,k-obs.r-.18));
+    }
+    const cx=x-dx*length,cz=z-dz*length;
+    const eye=Math.max(h+length*Math.tan(pitch),floorY(cx,cz)+.32,.37);
+    camera.position.set(cx,eye,cz);
+    camera.lookAt(x+dx*.5,h+(eye-h)*.50,z+dz*.5);
+    scenery.update(time,camera);lake(time,camera);
+    renderer.render(scene,camera);
+  }
+  function adapt(value){
+    const v=clamp(value,.65,1);if(quality!==v){quality=v;size()}
+  }
+  return {place,render,obstacles,adapt,compact};
+}

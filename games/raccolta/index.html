@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Joker · Raccolta a Caserta</title>
@@ -46,7 +47,8 @@
 
 <script type="module">
 import * as THREE from '../../shared/three.module.min.js';
-import { createJoker } from '../../shared/joker.js';
+import { prop } from '../../shared/props.js';
+import { createJoker } from '../../shared/dog.js';
 import { createStage, lowEnd } from '../../shared/stage.js';
 import { createControls } from '../../shared/controls.js';
 import { createWalker } from '../../shared/walker.js';
@@ -59,7 +61,14 @@ const ctl = createControls($('c'), $('stick'), $('knob'));
 const walk = createWalker(camera, { maxV: 7, dist: 4.4, height: 2.3, look: 0.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
-const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
+const button = $('go'), caption = button.textContent;
+button.disabled = true;
+button.textContent = 'Carico Joker…';
+const joker = await createJoker({ detail: lowEnd ? 0.7 : 1 });
+scene.add(joker.group);
+button.disabled = false;
+button.textContent = caption;
+document.documentElement.dataset.joker = joker.tripo ? 'tripo' : 'classico';
 
 // ---------------- ossi (x = est, y = nord; nel mondo 3D Z = -y) ----------------
 const N = 12, PICK = 1.4, LIMIT = 300, END_D = 1300;     // ogni gioco dura al massimo 5 minuti: 12 ossi nei primi 1300 m
@@ -81,6 +90,12 @@ for (let i = 0; i < N; i++) {
   g.add(b, new THREE.Mesh(beamGeo, beamMat), new THREE.Mesh(ringGeo, ringMat)); g.children[2].position.y = 0.03; scene.add(g);
   bones.push({ g, b, x: 0, y: 0, got: false });
 }
+prop('osso', model => {
+  for (const { b } of bones) {
+    b.geometry = model.geometry;
+    b.material = model.material;
+  }
+});
 // gli ossi sono sparsi lungo la pista a distanze regolari, un po' a destra o a sinistra; ogni partita cambia posto
 // come nella Corsa: tolgo i tre vicoli ciechi di CITY.route e taglio la pista a END_D
 const R = CITY.route.map((p) => p.slice()), cum = [0];
@@ -126,6 +141,7 @@ $('back').addEventListener('click', () => { let best = 1e9, bi = 0; R.forEach((q
 function nearest() { let best = null, bd = 1e9; for (const o of bones) if (!o.got) { const d = Math.hypot(o.x - px, o.y - py); if (d < bd) { bd = d; best = o; } } return best && { o: best, d: bd }; }
 
 function step(dt, draw = true) {
+  if(session.paused)return;
   t += dt;
   const [ix, iy] = ctl.read(); walk.steer(dt, ix, iy, playing);
   const heading = walk.heading;
@@ -161,11 +177,10 @@ function step(dt, draw = true) {
   }
 }
 placeBones(); walk.face(startH);
-let last = performance.now();
-function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
-requestAnimationFrame(loop);
+import { runGame } from '../../shared/session.js';
+const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Raccolta'});
 window.__g = { step, inp: ctl.inp, start, route: R, bones: () => bones.map((o) => ({ x: o.x, y: o.y, got: o.got })),
-  st: () => ({ x: px, y: py, yaw: walk.camYaw, got, time, walked, playing, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
+  st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, got, time, walked, playing, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
 </script>
 </body>
 </html>

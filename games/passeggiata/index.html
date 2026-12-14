@@ -1,88 +1,76 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="it">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Joker · Passeggiata a Caserta</title>
-<link rel="stylesheet" href="../../shared/ui.css">
-<style>
-  #dist { left:12px; top:max(12px,env(safe-area-inset-top)); }
-  #street { left:0; right:0; margin-inline:auto; width:max-content; max-width:calc(100vw - 24px); bottom:max(16px,env(safe-area-inset-bottom)); }
-  #map { position:fixed; right:12px; top:max(12px,env(safe-area-inset-top)); width:132px; height:132px; border-radius:14px; border:1px solid var(--line); background:#eef0e6; }
-  #home { position:fixed; right:12px; top:calc(max(12px,env(safe-area-inset-top)) + 192px); font-size:14px; font-weight:600; color:var(--ink); background:var(--glass); border:1px solid var(--line); border-radius:12px; min-height:44px; padding:12px; text-decoration:none; }
-  #back { position:fixed; right:12px; top:calc(max(12px,env(safe-area-inset-top)) + 140px); font:inherit; font-size:14px; font-weight:600; color:var(--ink); background:var(--glass);
-    border:1px solid var(--line); border-radius:12px; min-height:44px; padding:8px 12px; cursor:pointer; }
-  #osm { position:fixed; left:12px; bottom:max(6px,env(safe-area-inset-bottom)); font-size:12px; color:var(--ink2); background:var(--glass); padding:2px 6px; border-radius:6px; }
-  @media (max-width:520px) { #map { width:104px; height:104px; } #back { top:calc(max(12px,env(safe-area-inset-top)) + 112px); } #home { top:calc(max(12px,env(safe-area-inset-top)) + 164px); } #osm { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 46px); } }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="data:,">
+  <title>Lago delle Ginestre · Passeggiata con Joker</title>
+  <link rel="stylesheet" href="../../shared/ui.css">
+  <link rel="stylesheet" href="walk.css">
 </head>
 <body>
-<canvas id="c"></canvas>
-<div class="pill" id="dist">Percorsi<b id="dv">0 m</b></div>
-<canvas id="map" width="264" height="264" aria-label="Mappa: la linea blu è la pista ciclabile"></canvas>
-<button id="back">Torna alla pista</button>
-<a id="home" href="../../">Menu</a>
-<div class="pill" id="street" role="status" aria-live="polite">Caserta</div>
-<div id="osm">© OpenStreetMap contributors</div>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></symbol>
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q2 3 0 6M19 5q6 7 0 14"/></symbol>
+    <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m6.8 17.2 3.2-7.3 7.3-3.2-3.2 7.3zM10 10l4 4"/></symbol>
+    <symbol id="shoe" viewBox="0 0 24 24"><path d="m2 12 4-7 6 5 3-2 4 5 3 1v4H3v-4h5m8-3-2 2m4 0-2 2M2 21h20"/></symbol>
+    <symbol id="drop" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12zM9 14q0 2 2 3"/></symbol>
+    <symbol id="bag" viewBox="0 0 24 24"><path d="m9 8-2-5 5 2 5-2-2 5m-6 0h6M9 8C8 10 3 14 4 18q1 3 8 3t8-3c1-4-4-8-5-10M8 17l1-2"/></symbol>
+    <symbol id="nose" viewBox="0 0 24 24"><path d="M4 9q0-5 8-5t8 5q0 3-8 9Q4 12 4 9ZM7 9l1 1m9-1-1 1m-4 8v3m-6-5-4 2m16-2 4 2"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="photoIcon" viewBox="0 0 24 24"><path d="M2 8q0-1 1-1h4l2-3h6l2 3h4q1 0 1 1v11H2z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  </defs>
+</svg>
+<canvas id="c" aria-label="Passeggiata tridimensionale con Joker"></canvas>
+<section id="intro">
+  <header>
+    <a href="../../"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg>Giochi</a>
+    <a id="city" href="caserta.html">Vai a Caserta<svg><use href="#arrow"/></svg></a>
+  </header>
+  <div class="bottom">
+    <div class="title">
+      <div class="eyebrow"><svg viewBox="0 0 28 20"><path d="M1 17 10 3l6 9 4-6 7 11H1ZM7 8h6"/><circle cx="19" cy="3" r="1.5" fill="currentColor" stroke="none"/></svg>Passeggiata libera</div>
+      <h1>Lago delle Ginestre</h1>
+    </div>
+    <button id="go" disabled><span>Carico il lago…</span><svg><use href="#arrow"/></svg></button>
+  </div>
+</section>
+<section id="hud" hidden>
+  <div id="trail">
+    <button id="showMap" aria-label="Apri la mappa (M)" title="Mappa e destinazioni (M)"><svg><use href="#chart"/></svg>
+      <span><strong id="location">Il pontile</strong><small id="metres">0 m</small></span></button>
+  </div>
+  <div class="tools">
+    <button id="sound" class="round" aria-label="Suoni della natura" aria-pressed="false" title="Suoni della natura"><svg><use href="#silent"/></svg></button>
+    <button id="photo" class="round" aria-label="Nascondi i comandi (H)" title="Nascondi i comandi (H)"><svg><use href="#photoIcon"/></svg></button>
+    <button id="center" class="round" aria-label="Dietro Joker (C)" title="Dietro Joker (C)"><svg><use href="#compass"/></svg></button>
+  </div>
+  <div id="guide">
+    <span class="desktop">WASD o frecce per muoverti · Trascina per guardarti intorno · Rotella per lo zoom</span>
+    <span class="touch">Muoviti a sinistra · Ruota la vista a destra</span>
+  </div>
+  <div id="pad" aria-hidden="true"><div></div></div>
+  <div id="actions">
+    <button data-clip="Pipì" title="Pipì (1)" aria-pressed="false"><svg><use href="#drop"/></svg>Pipì</button>
+    <button data-clip="Cacca" title="Cacca (2)" aria-pressed="false"><svg><use href="#bag"/></svg>Cacca</button>
+    <button id="sniff" title="Fiuta (F)"><svg><use href="#nose"/></svg>Fiuta</button>
+    <button id="run" title="Corri (Maiusc)" aria-pressed="false"><svg><use href="#shoe"/></svg>Corri</button>
+  </div>
+</section>
 <div id="stick"><div id="knob"></div></div>
-<div class="over" id="start"><div class="card">
-  <h1>Passeggiata a Caserta</h1>
-  <p>Porta Joker a spasso per Caserta est. La linea blu, per terra e sulla mappa, è la pista ciclabile da via Verdi al giro del Macrico (3,7 km). Puoi seguirla o andare dove vuoi.</p>
-  <p><strong>Telefono:</strong> trascina il dito per muovere Joker. <strong>PC:</strong> frecce o WASD.</p>
-  <div class="acts"><button class="go" id="go">Inizia</button><a class="menu" href="../../">Menu</a></div>
-</div></div>
-<div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
-
-
-<script type="module">
-import { createJoker } from '../../shared/joker.js';
-import { createStage, lowEnd } from '../../shared/stage.js';
-import { createControls } from '../../shared/controls.js';
-import { createWalker } from '../../shared/walker.js';
-import { buildCity } from '../../shared/city3d.js';
-import CITY from '../../shared/city.js';
-const $ = (id) => document.getElementById(id);
-const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
-const ctl = createControls($('c'), $('stick'), $('knob'));
-const walk = createWalker(camera, { dist: 4.2, height: 2.3, look: 0.5 });
-const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
-const mctx = $('map').getContext('2d');
-const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
-
-// ---------------- stato (x = est, y = nord; nel mondo 3D Z = -y) ----------------
-const R0 = CITY.route[0], R1 = CITY.route[1];
-let lastStreet = 'Caserta';
-let px = R0[0], py = R0[1], playing = false, walked = 0, nameT = 0;
-walk.face(Math.atan2(R1[0] - R0[0], -(R1[1] - R0[1])));
-const dv = $('dv'), street = $('street');
-$('go').addEventListener('click', () => { playing = true; $('start').hidden = true; });
-$('back').addEventListener('click', () => { let best = 1e9, bi = 0; CITY.route.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
-  const a = CITY.route[bi], b = CITY.route[Math.min(bi + 1, CITY.route.length - 1)]; px = a[0]; py = a[1]; walk.face(b !== a ? Math.atan2(b[0] - a[0], -(b[1] - a[1])) : walk.heading); });
-
-function step(dt, draw = true) {
-  const [ix, iy] = ctl.read(); walk.steer(dt, ix, iy, playing);
-  const heading = walk.heading;
-  // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
-  const mx = Math.sin(heading) * walk.speed * dt, my = -Math.cos(heading) * walk.speed * dt, ox = px, oy = py;
-  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
-  px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
-  const moved = Math.hypot(px - ox, py - oy); walked += moved; const real = dt > 0 ? moved / dt : 0;
-  joker.group.position.set(px, 0, -py); joker.group.rotation.y = heading;
-  joker.update(dt, { speed: Math.min(walk.speed, real + 0.3), turn: walk.turn, ears: walk.speed > 3 ? 0.6 : 0 });
-  walk.follow(dt, px, -py);
-  follow(px, -py);
-  if (draw) {
-    nameT -= dt; if (nameT <= 0) { nameT = 0.3; const n = city.streetAt(px, py), pl = city.placeAt(px, py), txt = (n || lastStreet) + (pl ? ' · ' + pl : ''); if (n) lastStreet = n; if (txt !== street.textContent) street.textContent = txt; }
-    dv.textContent = walked < 1000 ? Math.round(walked) + ' m' : (walked / 1000).toFixed(2).replace('.', ',') + ' km';
-    city.drawMap(mctx, px, py, heading);
-    renderer.render(scene, camera);
-  }
-}
-let last = performance.now();
-function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
-requestAnimationFrame(loop);
-window.__n = () => scene.children.filter((o) => o.isInstancedMesh).map((o) => o.count);
-window.__g = { step, inp: ctl.inp, route: CITY.route, st: () => ({ x: px, y: py, yaw: walk.camYaw, walked, street: street.textContent, tris: renderer.info.render.triangles }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
-</script>
-</body>
-</html>
+<div role="status" id="toast" hidden></div>
+<dialog id="map" aria-labelledby="mapHead">
+  <div class="mapTitle"><h2 id="mapHead">Lago delle Ginestre</h2><button class="round" id="closeMap" aria-label="Chiudi mappa"><svg><use href="#close"/></svg></button></div>
+  <div class="mapLayout">
+    <canvas id="paper" width="680" height="600" aria-label="Mappa del sentiero. La freccia indica la tua posizione e la direzione della vista."></canvas>
+    <div id="dest"><div class="gameName">Raggiungi un luogo</div></div>
+  </div>
+  <p class="desktop">Maiusc per correre · C per seguire Joker · H per nascondere i comandi</p>
+  <p class="touch">Muovi Joker a sinistra, ruota la vista a destra. Pizzica per lo zoom.</p>
+</dialog>
+<div id="err"><div>Non riesco ad aprire il lago in 3D.<br>Verifica che WebGL 2 sia attivo e ricarica.<p><a class="menu" href="../../">Tutti i giochi</a></p></div></div>
+<script type="module" src="walk.js"></script>
+</body></html>

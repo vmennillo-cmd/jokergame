@@ -21,3 +21,21 @@ button:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
 .acts { display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap; }
 .menu { font-size:16px; font-weight:600; color:var(--ink); text-decoration:none; padding:12px 18px; min-height:48px; border-radius:13px; border:1px solid var(--line); background:var(--paper); display:inline-flex; align-items:center; }
 .menu:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+:root{--accent:#116654;--ink:#163e35}
+#pauseGame{position:fixed;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:46px;height:46px;border-radius:50%;padding:0;display:grid;place-items:center;cursor:pointer;background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 6px #143c3020}
+#bar~#pauseGame,#nose~#pauseGame{top:calc(max(12px,env(safe-area-inset-top)) + 114px)}
+#pauseGame[hidden]{display:none}
+.breakMenu,.card{border:none;background:var(--paper);color:var(--ink);border-radius:24px;padding:26px;box-shadow:0 16px 75px #09291e36}
+.breakMenu{text-align:center;width:min(340px,calc(100% - 32px));max-height:calc(100dvh - 24px)}
+.breakMenu::backdrop,.over{background:rgba(10,38,33,.43)}
+.breakMenu h2{margin:4px 0 19px;font-size:30px;letter-spacing:-.04em}
+.gameName{text-transform:uppercase;font-size:12px;letter-spacing:.13em;font-weight:800;color:#63796c}
+.breakMenu .menu,.breakMenu .go{display:flex;width:100%;margin-top:9px;justify-content:center;align-items:center;font:inherit;font-weight:700;cursor:pointer}
+#pauseGame:hover,.menu:hover{background:#e2edde}
+#c:focus{outline:none}
+.go:disabled{opacity:.68}
+.over{z-index:5;overflow:auto;align-items:safe center}
+#err{z-index:10}
+#street{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:521px) and (max-width:980px){#osm{bottom:2px!important;font-size:10px!important}#street{bottom:23px!important}}
+@media(max-height:500px){.breakMenu,.card{padding:15px 20px}.card p{font-size:14px;line-height:1.35}.card h1{font-size:23px}.breakMenu h2{font-size:23px;margin:2px 0 9px}.over{padding:12px}#msg{font-size:19px;top:37%}}

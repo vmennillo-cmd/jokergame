@@ -2,7 +2,7 @@
   "name": "jokergame",
   "version": "0.1.0",
   "private": true,
-  "description": "Giochi 3D da browser con Joker, ambientati a Caserta",
+  "description": "Giochi 3D da browser con Joker, ambientati a Caserta e al Lago delle Ginestre",
   "scripts": {
     "start": "node serve.js"
   }

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="it"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Joker in 3D · Caserta</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px 32px 38px;max-width:1220px;color:#213e34;background:#faf8f1;font:16px/1.45 system-ui,sans-serif}
+header,nav,.row,.tools,.group,.downloads,.tip,.photos{display:flex;align-items:center;gap:12px}
+header,.row,.tip{justify-content:space-between}
+header{margin-bottom:26px;border-bottom:1px solid #d6ddd4;padding-bottom:19px}
+a,button{font:inherit;font-weight:650;font-size:14px;text-decoration:none;color:inherit;cursor:pointer;transition:background .16s}
+button,a.btn{border:1px solid #ccd7cc;border-radius:32px;background:transparent;padding:10px 17px}
+button:hover,a.btn:hover{background:#dde7df}
+a.play,button[aria-pressed=true]{background:#174d3c;color:white;border-color:#174d3c}
+a.play:hover{background:#0b3529}
+.brand{font-size:14px;letter-spacing:.11em;font-weight:850;display:flex;align-items:center;gap:9px}
+svg{display:block}
+h1{font-size:clamp(34px,4.4vw,55px);letter-spacing:-.055em;line-height:1.04;margin:0}
+.group{gap:4px;padding:4px;border:1px solid #d1d9d2;border-radius:40px}
+.group button{border:0;padding:9px 18px}
+main{display:grid;grid-template-columns:1.7fr 1fr;gap:18px;margin-top:22px}
+section,aside{border-radius:24px;min-width:0;overflow:hidden}
+section{background:radial-gradient(ellipse at 68% 28%,#f0f4e7,#d0e0d7);display:flex;flex-direction:column;position:relative}
+#view{display:block;width:100%;height:clamp(340px,35vw,436px);cursor:grab;touch-action:pan-y}
+#view:active{cursor:grabbing}
+.tools{justify-content:center;flex-wrap:wrap;gap:6px;padding:0 12px 19px}
+.tools button{background:#ffffffe3;border:0}
+.tools button[aria-pressed=true]{background:#174d3c}
+.tag{position:absolute;top:18px;left:20px;font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
+#pause{margin-left:7px;min-width:70px}
+aside{background:#eee9dc;display:flex;flex-direction:column;padding:14px}
+#photo{border-radius:15px;display:block;width:100%;flex:1;min-height:0;height:0;object-fit:contain;background:#e6dfce}
+aside .row{padding:14px 2px 12px}
+aside b{font-size:17px;letter-spacing:-.03em}
+.photos{gap:6px}
+.photos button{display:block;flex:1;min-width:0;border-radius:10px;background:none;border:none;padding:0}
+.photos button[aria-pressed=true]{outline:2px solid #174d3c;outline-offset:1px}
+.photos img{display:block;aspect-ratio:1;width:100%;border-radius:9px;object-fit:cover}
+.tip{margin:15px 0 26px;color:#53675d;font-size:14px;flex-wrap:wrap}
+.tip button{padding:7px 12px;font-size:13px}
+.tip label{display:flex;gap:6px;align-items:center}
+input{accent-color:#174d3c;width:17px;height:17px}
+.downloads{padding-top:19px;border-top:1px solid #d6ddd4;flex-wrap:wrap;gap:8px}
+.downloads b{margin-right:auto;letter-spacing:-.02em}
+#status{position:absolute;inset:30% 10% auto;text-align:center;pointer-events:none}
+@media(max-width:850px){body{padding:18px 16px}.tools button{padding:9px 12px}main{grid-template-columns:1.35fr 1fr}.group button{padding:7px 13px}.tip{gap:6px}.downloads b{width:100%}}
+@media(max-width:710px){main{grid-template-columns:1fr;margin-top:15px;gap:12px}#view{height:clamp(260px,78vw,360px)}header{margin-bottom:18px;padding-bottom:15px}.brand{font-size:11px;gap:4px}.brand svg{width:24px}nav{gap:10px}a,a.btn{font-size:13px}a.btn{padding:9px 12px}h1{font-size:30px}.tools{gap:4px;padding:0 5px 13px}.tools button{font-size:12px;padding:10px 9px}#pause{margin-left:0;min-width:0}.group button{font-size:12px;padding:7px 11px}aside{padding:10px}#photo{flex:none;height:clamp(210px,67vw,355px);object-position:50% 45%}aside .row{padding:8px 0}aside b{font-size:15px}.tip{margin:12px 0 18px}.tip>span{display:none}.downloads{gap:6px}.tag{top:12px;left:14px;font-size:10px}}
+@media(min-width:711px){aside{height:calc(clamp(340px,35vw,436px) + 60px)}}
+.options{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.options label{cursor:pointer}.tip{margin:12px 0 18px}.tip .tools{justify-content:flex-start}.tip .tools button{background:#e2ebdf}.tip .tools button:hover{background:#cedbca}
+@media(max-width:710px){h1{font-size:24px}.group button{font-size:12px;padding:8px}.group{gap:0;padding:2px}.tip{justify-content:center}.tools button{padding:9px 7px}.tip .tools{justify-content:center}}
+@media(max-width:365px){body>.row{flex-wrap:wrap}}
+.tools#clips button{padding:10px 13px}.tools#clips{gap:5px}
+@media(max-width:1030px){.tools#clips button{padding:9px 10px;font-size:13px}.tools#clips{padding-inline:6px;gap:4px}#pause{margin-left:0}}
+@media(max-width:710px){.tools#clips button{padding:8px 11px;font-size:13px}.tools#clips{max-width:480px;align-self:center;gap:5px}.tools#clips #pause{min-width:76px}}
+#photo.still{object-fit:cover;object-position:50% 44%} .photos button:has([src$='sguardo.png']) img{object-position:center 44%}.tip label:has(input:disabled){opacity:.68;cursor:default}
+.tools#clips button{padding-inline:10px}
+@media(min-width:711px) and (max-width:1075px){.tools#clips button{font-size:12px;padding-inline:8px}.tools#clips{padding-inline:4px}#pause{min-width:0}}
+@media(max-width:710px){.tools#clips{max-width:380px}.tools#clips button{min-width:21%}}
+#align{margin-left:auto;padding:5px 12px;color:#174d3c;background:#fffdf6;font-size:13px;border:1px solid #d7cdb5}
+#align:hover{background:#dce7dc}#number{white-space:nowrap}aside .row{gap:7px}
+@media(min-width:711px) and (max-width:970px){aside b{font-size:14px}#align{padding:4px 7px}}
+#clips{padding-inline:6px;row-gap:6px}
+#clips button{font-size:13px}
+#clips [hidden]{display:none}
+@media(min-width:711px){aside{height:auto}#clips{max-width:620px;align-self:center}#clips button{min-width:16%}}
+@media(max-width:710px){.tools#clips button{min-width:17%;padding-inline:7px}}
+</style></head>
+<body>
+<header><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="#bc572e" aria-hidden="true"><g transform="rotate(-15 16 16)"><ellipse cx="5" cy="12" rx="3.3" ry="4.3"/><ellipse cx="12" cy="6" rx="3.3" ry="4.5"/><ellipse cx="21" cy="6" rx="3.3" ry="4.5"/><ellipse cx="27" cy="13" rx="3.3" ry="4.3"/><path d="M7 21Q16 6 25 21C30 28 23 30 18 28Q16 27 14 28C9 30 2 28 7 21Z"/></g></svg>GIOCHI DI JOKER</div><nav><a href="oggetti.html">Oggetti 3D</a><a id="play" class="btn play" href="./">Gioca</a></nav></header>
+<div class="row"><h1>Joker in 3D</h1><div class="group" id="model"><button data-m="tripo" aria-pressed="true">Nuovo</button><button data-m="v3" aria-pressed="false">Prima</button><button data-m="classico" aria-pressed="false">Classico</button></div></div>
+<main>
+<section>
+<span class="tag">Trascina per ruotare</span>
+<canvas id="view" aria-label="Modello animato di Joker"></canvas>
+<div id="status" role="status">Carico Joker…</div>
+<div class="tools" id="clips" aria-label="Movimento"><button aria-pressed="true">Fermo</button><button>Passo</button><button>Corsa</button><button>Fiuto</button><button data-new>Respiro</button><button data-new>Curioso</button><button data-new>Sguardo</button><button data-relief>Pipì</button><button data-relief>Cacca</button><button id="pause">Pausa</button></div>
+</section>
+<aside>
+<img id="photo" src="modello/foto/corpo.jpg" alt="Joker in piedi con la pettorina">
+<div class="row"><b id="caption">Confronta le foto</b><button type="button" id="align" hidden title="Mostra la posa frontale e metti in pausa">Allinea</button><small id="number">1 / 8</small></div>
+<div class="photos"></div>
+</aside>
+</main>
+<div class="tip"><div class="tools" style="padding:0"><button id="side">Profilo</button><button id="zoom">Primo piano</button><button id="front">Davanti</button><button id="back">Da dietro</button></div><div class="options"><label id="earLabel"><input id="ears" type="checkbox">Orecchie indietro</label><label><input id="harness" type="checkbox" checked>Pettorina</label></div></div>
+<div class="downloads"><b>File del progetto</b><a class="btn" href="assets/joker.glb" download="Joker.glb">Joker GLB</a><!-- downloads --></div>
+<script type="module">
+import * as T from './shared/three.module.min.js';
+import {createJoker,choice,remember} from './shared/dog.js';
+const $=id=>document.getElementById(id);
+const photos=['corpo','trequarti','fronte','profilo','lingua','lato','alto','seduto'];
+const labels=['In piedi','Tre quarti','Frontale','Di profilo','Lingua','Di lato','Dall’alto','Seduto'];
+const reference=null;
+if(reference){photos.push('sguardo');labels.push('Joker nel video a 00:32,3')}
+photos.forEach((name,i)=>{
+ const b=document.createElement('button'),url=name==='sguardo'?reference:'modello/foto/'+name+'.jpg';
+ b.innerHTML='<img alt="'+labels[i]+'" src="'+url+'">';
+ b.setAttribute('aria-pressed',String(i===0));
+ b.onclick=()=>{for(const t of b.parentNode.children)t.setAttribute('aria-pressed',String(b===t));$('photo').classList.toggle('still',name==='sguardo');$('caption').textContent=name==='sguardo'?'Dal video · 00:32,3':'Confronta le foto';$('photo').src=url;$('photo').alt=labels[i];$('number').textContent=(i+1)+' / '+photos.length;photoView(i)};
+ document.querySelector('.photos').append(b)
+});
+const cv=$('view'),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,16);
+const portrait=new T.PerspectiveCamera(18,1,.01,8);
+let renderer;
+try{renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}
+catch(e){$('status').textContent='WebGL 2 non disponibile in questo browser.';throw e}
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+const light=new T.DirectionalLight(0xfff6e8,2.1);light.position.set(-1.6,3,2);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.normalBias=.001;
+Object.assign(light.shadow.camera,{left:-.82,right:.82,top:.82,bottom:-.82,near:.1,far:7});
+const ground=new T.Mesh(new T.PlaneGeometry(10,10),new T.ShadowMaterial({opacity:.2}));
+ground.receiveShadow=true;ground.rotation.x=-Math.PI/2;ground.position.y=-.003;
+const rim=new T.DirectionalLight(0xffe6be,1.3);rim.position.set(1,1,-2);
+const fill=new T.HemisphereLight(0xfafaff,0xf5dec6,1.72);
+scene.add(ground,light,rim,fill);
+let photoIndex=0,firstFrame=false,pausedView='';
+$('align').onclick=()=>{
+ if(!dog?.tripo)return;
+ view(0,true);setClip('Sguardo');pause(true);firstFrame=true;
+};
+let dog,clip='Fermo',yaw=1.41,zoom=false,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,seq=0;
+const dogs={};
+function fit(){
+ pausedView='';
+ const w=cv.clientWidth,h=cv.clientHeight,r=w/h;
+ const fitted=dog?.tripo;
+ const focus=clip==='Sguardo'&&zoom;
+ portrait.fov=Math.atan(Math.max(.074,.093/r)/.426)*360/Math.PI;
+ portrait.aspect=r;portrait.updateProjectionMatrix();
+ light.position.set(...(focus?[3.54,1.74,1.36]:[-1.6,3,2]));
+ light.intensity=focus?3.75:2.1;fill.intensity=focus?1.68:1.72;
+ rim.intensity=focus?1.7:1.3;
+ const gesture=['Respiro','Curioso'].includes(clip);
+ const sy=zoom?(fitted?Math.max(gesture?.143:photoIndex===2?.126:photoIndex===1?.111:.123,.132/r):.16):(fitted?Math.max(.333,(clip==='Passo'?.48:.411)/r):Math.max(.434,.516/r));
+ renderer.setSize(w,h,false);Object.assign(camera,{left:-sy*r,right:sy*r,top:sy,bottom:-sy});camera.updateProjectionMatrix()
+}
+new ResizeObserver(fit).observe(cv);fit();
+function setHarness(){if(!dog)return;const h=$('harness').checked;if(dog.tripo)dog.group.getObjectByName('Pettorina').visible=h;else dog.setHarness(h)}
+$('harness').onchange=setHarness;
+async function load(model){
+ const id=++seq;$('status').textContent='Carico Joker…';
+ const obj=await (dogs[model]??=createJoker({model}));
+ if(id!==seq)return;
+ if(dog)scene.remove(dog.group);dog=obj;scene.add(dog.group);
+ const actual=dog.model||'classico';
+ scene.background=actual==='classico'?new T.Color(0xe2ecdf):null;
+ for(const b of document.querySelectorAll('[data-relief]')) b.hidden=actual==='v3';
+ if(actual==='v3'&&['Pipì','Cacca'].includes(clip))setClip('Fermo');
+ if(actual!=='classico' && photoIndex===8 && clip==='Fermo') setClip('Sguardo');
+ for(const b of document.querySelectorAll('[data-new]')) b.hidden=actual==='classico';
+ if(actual==='classico' && ['Respiro','Curioso','Sguardo'].includes(clip))setClip('Fermo');
+ $('earLabel').hidden=!dog.tripo;
+ $('earLabel').style.display=dog.tripo?'flex':'none';
+ fit();
+ $('status').textContent=model===actual?'':'Caricamento non riuscito. Mostro il classico.';
+ for(const b of $('model').children)b.setAttribute('aria-pressed',String(b.dataset.m===actual));
+ const playable=actual==='v3'?'tripo':actual;
+ $('play').href='./?modello='+playable;
+ $('play').textContent=actual==='v3'?'Gioca col nuovo':'Gioca';
+ $('align').hidden=!dog.tripo||photoIndex!==8;
+ firstFrame=paused && clip==='Sguardo';
+ pausedView='';
+ remember(playable);setHarness()
+}
+for(const b of $('model').children)b.onclick=()=>load(b.dataset.m);
+function pause(v){paused=v;$('pause').textContent=v?'Riprendi':'Pausa'}
+pause(paused);$('pause').onclick=()=>pause(!paused);
+let saveHarness=true;
+function setClip(name){
+  if(name==='Sguardo'&&clip!==name){
+    saveHarness=$('harness').checked;$('harness').checked=false;setHarness()
+  } else if(clip==='Sguardo' && clip!==name){
+    $('harness').checked=saveHarness;setHarness()
+  }
+  clip=name;
+  $('ears').disabled=clip==='Sguardo';
+  $('ears').checked=clip==='Sguardo';
+  document.querySelector('.tag').hidden=clip==='Sguardo';
+  for(const el of $('clips').querySelectorAll('button:not(#pause)'))el.setAttribute('aria-pressed',String(el.textContent===name));
+  fit();
+}
+for(const b of $('clips').querySelectorAll('button:not(#pause)'))b.onclick=()=>{
+ if(b.hasAttribute('data-relief')){
+   $('side').click();view(b.textContent==='Pipì'?-.92:-1.43,false);
+   setClip(b.textContent);pause(false);return
+ }
+ if(b.textContent==='Sguardo'){document.querySelector('.photos').children[reference?8:2].click();setClip('Sguardo');pause(false);return}
+ const gesture=['Respiro','Curioso'].includes(b.textContent);
+ if(gesture){
+   if(!zoom || photoIndex===8)document.querySelector('.photos').children[4].click();
+   $('ears').checked=false;
+ } else if(zoom && ['Passo','Corsa','Fiuto'].includes(b.textContent)) document.querySelector('.photos').children[0].click();
+ setClip(b.textContent);pause(false)
+};
+function photoView(i){
+  photoIndex=i;
+  $('align').hidden=!dog?.tripo||i!==8;
+  if(i===8 && dog?.tripo)setClip('Sguardo');
+  else if(i===4 && dog?.tripo)setClip('Respiro');
+  else if(i>0 && ['Passo','Corsa','Fiuto','Pipì','Cacca'].includes(clip))setClip('Fermo');
+  else if(['Respiro','Curioso','Sguardo'].includes(clip))setClip('Fermo');
+  if(i===0) view(1.48,false);
+  else view([0,-.633,0,-1.47,-.672,1.43,-.58,-1.47,0][i],true);
+  $('ears').checked=[1,3,5,7,8].includes(i);
+}
+function view(a,z){yaw=a;zoom=z;fit();$('zoom').textContent=z?'Figura intera':'Primo piano'}
+$('side').onclick=()=>document.querySelector('.photos').children[0].click();
+$('front').onclick=()=>document.querySelector('.photos').children[2].click();$('back').onclick=()=>view(Math.PI,false);$('zoom').onclick=()=>document.querySelector('.photos').children[zoom?0:1].click();
+let prev=null;
+cv.onpointerdown=e=>{prev=e.clientX;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(prev!==null){yaw+=(e.clientX-prev)*.015;prev=e.clientX}};
+cv.onlostpointercapture=()=>prev=null;
+let last=performance.now();
+function loop(t){
+ const dt=paused?0:Math.min(.066,(t-last)/1000);last=t;
+ if(dog){
+  dog.group.rotation.y=yaw;
+  const lift=clip==='Fermo'&&zoom?[0,.375,.018,.34,.11,.31,.10,.34,.08][photoIndex]:0;
+  const viewKey=paused?[dog.model,clip,photoIndex,zoom,yaw,$('ears').checked,$('harness').checked,cv.width,cv.height].join('|'):'';
+  if(!firstFrame && paused && viewKey===pausedView){requestAnimationFrame(loop);return}
+  pausedView=viewKey;
+  const previous=dog.model==='v3'&&clip==='Sguardo';
+  dog.update(dt,{firstFrame,clip:previous?'Fermo':clip,lift:previous?.046:lift,earAngle:previous?1.34:photoIndex===1?1.29:1.08,relax:previous||(clip!=='Sguardo'&&$('ears').checked),speed:clip==='Passo'?1.1:clip==='Corsa'?5:0,calm:clip==='Fiuto'});
+  firstFrame=false;
+  if(!dog.tripo && clip==='Fiuto')dog.head.rotation.x=.45;
+  const modern=dog.tripo;
+  const center=zoom?dog.head.getWorldPosition(new T.Vector3()):new T.Vector3(0,modern?.255:.333,0);
+  if(zoom && dog.mouth){
+    center.lerp(dog.mouth.getWorldPosition(new T.Vector3()),.51);
+    center.y+=modern?(['Curioso','Respiro'].includes(clip)?.021:photoIndex===2?.043:photoIndex===1?.008:.025):.050;
+  }
+  camera.position.copy(center).add(new T.Vector3(0,zoom?(photoIndex===6?1.52:photoIndex===2?.42:photoIndex===4?.38:.11):.25,3));camera.lookAt(center);
+  if(clip==='Sguardo' && zoom){
+    center.y-=.006;
+    portrait.position.copy(center).add(new T.Vector3(0,.055,.426));
+    portrait.lookAt(center);renderer.render(scene,portrait);
+  } else renderer.render(scene,camera)
+ }
+ requestAnimationFrame(loop)
+}
+function preset(){
+ const names={'#pipi':'Pipì','#cacca':'Cacca','#sguardo':'Sguardo','#curioso':'Curioso','#respiro':'Respiro','#passo':'Passo','#muso':'Fermo'};
+ const name=names[location.hash]||(!location.hash&&reference?'Sguardo':null);
+ if(!name||!dog)return;
+ if(dog.model!=='tripo')return;
+ if(['Pipì','Cacca'].includes(name)){[...document.querySelectorAll('[data-relief]')].find(b=>b.textContent===name).click();return}
+ if(name==='Sguardo')document.querySelector('.photos').children[reference?8:2].click();
+ else if(name==='Fermo') $('front').click();
+ else if(name==='Passo') $('side').click();
+ else document.querySelector('.photos').children[4].click();
+ setClip(name);
+}
+load('tripo').then(preset);
+window.addEventListener('hashchange',()=>load('tripo').then(preset));
+requestAnimationFrame(loop);
+</script>
+</body></html>

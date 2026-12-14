@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<link rel="icon" href="data:,">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Joker · Passeggiata a Caserta</title>
+<link rel="stylesheet" href="../../shared/ui.css">
+<style>
+  #dist { left:12px; top:max(12px,env(safe-area-inset-top)); }
+  #street { left:0; right:0; margin-inline:auto; width:max-content; max-width:calc(100vw - 24px); bottom:max(16px,env(safe-area-inset-bottom)); }
+  #map { position:fixed; right:12px; top:max(12px,env(safe-area-inset-top)); width:132px; height:132px; border-radius:14px; border:1px solid var(--line); background:#eef0e6; }
+  #home { position:fixed; right:12px; top:calc(max(12px,env(safe-area-inset-top)) + 192px); font-size:14px; font-weight:600; color:var(--ink); background:var(--glass); border:1px solid var(--line); border-radius:12px; min-height:44px; padding:12px; text-decoration:none; }
+  #back { position:fixed; right:12px; top:calc(max(12px,env(safe-area-inset-top)) + 140px); font:inherit; font-size:14px; font-weight:600; color:var(--ink); background:var(--glass);
+    border:1px solid var(--line); border-radius:12px; min-height:44px; padding:8px 12px; cursor:pointer; }
+  #osm { position:fixed; left:12px; bottom:max(6px,env(safe-area-inset-bottom)); font-size:12px; color:var(--ink2); background:var(--glass); padding:2px 6px; border-radius:6px; }
+  @media (max-width:520px) { #map { width:104px; height:104px; } #back { top:calc(max(12px,env(safe-area-inset-top)) + 112px); } #home { top:calc(max(12px,env(safe-area-inset-top)) + 164px); } #osm { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 46px); } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="pill" id="dist">Percorsi<b id="dv">0 m</b></div>
+<canvas id="map" width="264" height="264" aria-label="Mappa: la linea blu è la pista ciclabile"></canvas>
+<button id="back">Torna alla pista</button>
+<a id="home" href="../../">Menu</a>
+<div class="pill" id="street" role="status" aria-live="polite">Caserta</div>
+<div id="osm">© OpenStreetMap contributors</div>
+<div id="stick"><div id="knob"></div></div>
+<div class="over" id="start"><div class="card">
+  <h1>Passeggiata a Caserta</h1>
+  <p>Porta Joker a spasso per Caserta est. La linea blu, per terra e sulla mappa, è la pista ciclabile da via Verdi al giro del Macrico (3,7 km). Puoi seguirla o andare dove vuoi.</p>
+  <p><strong>Telefono:</strong> trascina il dito per muovere Joker. <strong>PC:</strong> frecce o WASD.</p>
+  <div class="acts"><button class="go" id="go">Inizia</button><a class="menu" href="./">Lago</a><a class="menu" href="../../">Menu</a></div>
+</div></div>
+<div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
+
+
+<script type="module">
+import { createJoker } from '../../shared/dog.js';
+import { createStage, lowEnd } from '../../shared/stage.js';
+import { createControls } from '../../shared/controls.js';
+import { createWalker } from '../../shared/walker.js';
+import { buildCity } from '../../shared/city3d.js';
+import CITY from '../../shared/city.js';
+const $ = (id) => document.getElementById(id);
+const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
+const ctl = createControls($('c'), $('stick'), $('knob'));
+const walk = createWalker(camera, { dist: 4.2, height: 2.3, look: 0.5 });
+const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
+const mctx = $('map').getContext('2d');
+const button = $('go'), caption = button.textContent;
+button.disabled = true;
+button.textContent = 'Carico Joker…';
+const joker = await createJoker({ detail: lowEnd ? 0.7 : 1 });
+scene.add(joker.group);
+button.disabled = false;
+button.textContent = caption;
+document.documentElement.dataset.joker = joker.tripo ? 'tripo' : 'classico';
+
+// ---------------- stato (x = est, y = nord; nel mondo 3D Z = -y) ----------------
+const R0 = CITY.route[0], R1 = CITY.route[1];
+let lastStreet = 'Caserta';
+let px = R0[0], py = R0[1], playing = false, walked = 0, nameT = 0;
+walk.face(Math.atan2(R1[0] - R0[0], -(R1[1] - R0[1])));
+const dv = $('dv'), street = $('street');
+function start(){
+  px=R0[0];py=R0[1];walked=0;walk.speed=0;nameT=0;lastStreet='Caserta';
+  walk.face(Math.atan2(R1[0]-R0[0],-(R1[1]-R0[1])));
+  playing=true;$('start').hidden=true;
+}
+$('go').addEventListener('click',start);
+$('back').addEventListener('click', () => { let best = 1e9, bi = 0; CITY.route.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
+  const a = CITY.route[bi], b = CITY.route[Math.min(bi + 1, CITY.route.length - 1)]; px = a[0]; py = a[1]; walk.face(b !== a ? Math.atan2(b[0] - a[0], -(b[1] - a[1])) : walk.heading); });
+
+function step(dt, draw = true) {
+  if(session.paused)return;
+  const [ix, iy] = ctl.read(); walk.steer(dt, ix, iy, playing);
+  const heading = walk.heading;
+  // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
+  const mx = Math.sin(heading) * walk.speed * dt, my = -Math.cos(heading) * walk.speed * dt, ox = px, oy = py;
+  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
+  const moved = Math.hypot(px - ox, py - oy); walked += moved; const real = dt > 0 ? moved / dt : 0;
+  joker.group.position.set(px, 0, -py); joker.group.rotation.y = heading;
+  joker.update(dt, { speed: Math.min(walk.speed, real + 0.3), turn: walk.turn, ears: walk.speed > 3 ? 0.6 : 0 });
+  walk.follow(dt, px, -py);
+  follow(px, -py);
+  if (draw) {
+    nameT -= dt; if (nameT <= 0) { nameT = 0.3; const n = city.streetAt(px, py), pl = city.placeAt(px, py), txt = (n || lastStreet) + (pl ? ' · ' + pl : ''); if (n) lastStreet = n; if (txt !== street.textContent) street.textContent = txt; }
+    dv.textContent = walked < 1000 ? Math.round(walked) + ' m' : (walked / 1000).toFixed(2).replace('.', ',') + ' km';
+    city.drawMap(mctx, px, py, heading);
+    renderer.render(scene, camera);
+  }
+}
+import { runGame } from '../../shared/session.js';
+const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Passeggiata'});
+window.__n = () => scene.children.filter((o) => o.isInstancedMesh).map((o) => o.count);
+window.__g = { step, inp: ctl.inp, route: CITY.route, st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, walked, street: street.textContent, tris: renderer.info.render.triangles }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
+</script>
+</body>
+</html>

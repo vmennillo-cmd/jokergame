@@ -1,0 +1,50 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Gli oggetti • Giochi di Joker</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 38px;max-width:1180px;background:#faf7ef;font-family:system-ui,sans-serif;color:#173b34}
+header,footer,.name{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:clamp(28px,5.2vw,56px);margin:2px 0 22px;letter-spacing:-.055em;font-weight:760}
+b{font-size:13px;font-weight:800;letter-spacing:.13em;color:#ac492b}
+a{border:1px solid #afc0b9;color:inherit;font-weight:600;text-decoration:none;padding:10px 19px;border-radius:26px;font-size:15px}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+article{border-radius:24px;overflow:hidden;padding:0 6px 16px;position:relative;background:#e6eeed}
+article:nth-child(n+4){background:#f2e7d6}article:nth-child(n+7){background:#e8ebd9}
+canvas{display:block;width:100%;aspect-ratio:1.55;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
+.name{padding:0 13px;font-size:20px;letter-spacing:-.035em;font-weight:720}
+small{font-size:12px;font-weight:550;letter-spacing:0;color:#465b54}
+footer{padding:20px 2px;color:#496059;font-size:14px}
+@media(max-width:850px){.name{display:block;font-size:17px}small{display:block}main{gap:9px}body{padding:22px 14px}article{border-radius:16px}}
+@media(max-width:590px){main{grid-template-columns:1fr 1fr}.name{padding:0 6px}footer{display:block}a,b{font-size:11px}}
+</style>
+<header><b>GIOCHI DI JOKER</b><a href="./">Torna ai giochi</a></header><h1>Gli oggetti di Joker</h1>
+<main></main><footer>Trascina per ruotare i modelli.<span>Caserta &nbsp; / &nbsp; 9 oggetti in 3D</span></footer>
+<script type="module">
+import * as T from './shared/three.module.min.js';
+import {prop} from './shared/props.js';
+const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+renderer.setSize(744,480);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+let count=0;
+for(const [id,title,game,turn,elev,scale] of [
+ ['cono','Cono','Corsa',.37,.32,1.3],['arco','Arco','Corsa',.35,.17,1.06],['piccione','Piccione','Corsa',1.09,.21,1.25],
+ ['palla','Pallina','Riporto',.45,.32,1.54],['coperta','Coperta','Riporto',.52,.68,1.05],['osso','Osso','Raccolta',.23,.54,.91],
+ ['pizza','Pizza','Caccia agli odori',.62,.92,1.14],['pantofola','Pantofola','Caccia agli odori',-.6,.54,.97],['salsiccia','Salsiccia','Caccia agli odori',.41,.4,.88]]){
+ const card=document.createElement('article');card.innerHTML='<canvas width="744" height="480" aria-label="'+title+'"></canvas><div class="name">'+title+'<small>'+game+'</small></div>';
+ document.querySelector('main').append(card);const c=card.firstChild;
+ prop(id,o=>{
+ const sc=new T.Scene(),cam=new T.OrthographicCamera(-.775,.775,.5,-.5,.1,30);
+ let box=new T.Box3().setFromObject(o),size=box.getSize(new T.Vector3()),k=1/(scale*Math.max(...size.toArray()));
+ const group=new T.Group();sc.add(group);group.add(o);o.position.copy(box.getCenter(new T.Vector3())).negate();group.scale.setScalar(k);o.castShadow=true;
+ const ground=new T.Mesh(new T.PlaneGeometry(10,10),new T.ShadowMaterial({opacity:.16}));ground.receiveShadow=true;ground.rotation.x=-Math.PI/2;ground.position.y=-size.y*k/2-.002;sc.add(ground);
+ sc.add(new T.HemisphereLight(0xfffaf3,0xffe6da,1.66));
+ const light=new T.DirectionalLight(0xfff9ef,2.25);light.position.set(-2,4,2);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.normalBias=.002;Object.assign(light.shadow.camera,{left:-1,right:1,top:1,bottom:-1,near:.1,far:10});sc.add(light);
+ const rim=new T.DirectionalLight(0xc3e6ff,1.2);rim.position.set(1,1,-2);sc.add(rim);
+ cam.position.set(0,5*Math.sin(elev),5*Math.cos(elev));cam.lookAt(0,0,0);
+ const ctx=c.getContext('2d');let angle=turn,px=null;
+ function render(){group.rotation.y=angle;renderer.render(sc,cam);ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(renderer.domElement,0,0)}
+ render();document.body.dataset.loaded=++count;
+ c.onpointerdown=e=>{px=e.clientX;c.setPointerCapture(e.pointerId)};
+ c.onpointermove=e=>{if(px!==null){angle+=(e.clientX-px)*.018;px=e.clientX;render()}};
+ c.onlostpointercapture=()=>px=null;
+ });
+}
+</script></html>

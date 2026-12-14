@@ -1,6 +1,8 @@
 # Giochi di Joker
 
-Giochi 3D da browser con Joker, il cane di Vincenzo, ambientati a Caserta. Three.js, nessuna installazione: si gioca da un link, su telefono e PC.
+Giochi 3D da browser con Joker, il cane di Vincenzo, ambientati a Caserta e al Lago delle Ginestre. Three.js, nessuna installazione: si gioca da un link, su telefono e PC.
+
+[Apri i giochi](https://vmennillo-cmd.github.io/jokergame/) · [Passeggia al lago](https://vmennillo-cmd.github.io/jokergame/games/passeggiata/) · [Joker in 3D](https://vmennillo-cmd.github.io/jokergame/joker.html)
 
 ## Avvio in locale
 
@@ -20,13 +22,43 @@ oppure `node serve.js`. Poi apri http://localhost:8000 . Serve un server perché
   - `stage.js` (renderer, luci, camera), `controls.js` (joystick e tastiera), `walker.js` (andatura di Joker e camera che lo segue), `ui.css` (stile comune), `medals.js` (medaglie e record).
   - `city.js` — la città già elaborata dai dati OpenStreetMap; `city3d.js` la costruisce in 3D e disegna la mappa.
 - `games/riporto/` — gioco 1: riporto nel prato.
-- `games/passeggiata/` — gioco 2: passeggiata libera sulla pista ciclabile Caserta est – Macrico.
+- `games/passeggiata/` — gioco 2: passeggiata libera al lago. Il percorso a Caserta è disponibile in `games/passeggiata/caserta.html`.
 - `games/raccolta/` — gioco 3: raccogliere 12 ossi nei primi 1,3 km della pista ciclabile, massimo 5 minuti, con record.
 - `games/corsa/` — gioco 4: corsa a tempo (massimo 5 minuti) da piazza Garibaldi a piazza Andolfato, con porte da non saltare, ostacoli e medaglie.
 - `games/odori/` — gioco 5: caccia a 5 odori nascosti nel quartiere della stazione, col naso caldo/freddo e il fiuto.
 - `modello/` — anteprima di Joker con confronto foto e cursori del muso.
 - `data/` — dati grezzi OpenStreetMap da cui è stata ricavata `shared/city.js`.
 - `serve.js` — server statico per l'avvio in locale (`npm start`).
+
+## Passeggiata al Lago delle Ginestre
+
+Un paesaggio originale ispirato agli Appennini. Il percorso storico resta raggiungibile da Vai a Caserta. La versione per il browser richiede WebGL 2. Le texture fotografiche e il cielo sono risorse CC0 di Poly Haven. Gli autori e le fonti sono elencati in games/passeggiata/maps/CREDITS.txt.
+
+- Cammina con WASD o le frecce. Trascina per ruotare la visuale, usa la rotella per lo zoom, Q ed E per ruotare, C per tornare dietro Joker e Maiusc per correre. Il pulsante Corri mantiene l’andatura fino a un secondo tocco.
+- Sul telefono trascina a sinistra dello schermo per muoverti. A destra ruota la vista. Allarga o avvicina due dita sul lato destro per lo zoom.
+- Il pulsante della mappa o il tasto M permettono di spostarti fra cinque luoghi. Il contatore somma i metri percorsi da Joker ed esclude gli spostamenti tramite mappa.
+- F fa annusare il terreno. Premi 1 per Pipì o 2 per Cacca. I due pulsanti sono disponibili con Joker 4 e Classico. La camera mostra il profilo e torna da sola, salvo rotazione manuale o preferenza di movimento ridotto. La posa dura 3,8 o 4,8 secondi. Il cane riparte con i comandi di movimento. I gesti sono animati a mano senza filmati specifici e senza lasciare residui a terra.
+- H nasconde i comandi per una foto. Tocca lo schermo o premi di nuovo H per ripristinarli. L’altoparlante attiva il paesaggio sonoro sintetizzato nel browser.
+- In Joker in 3D puoi rivedere le due animazioni in ciclo, ruotare il cane e mettere in pausa. Apri joker.html#pipi o joker.html#cacca. Il confronto storico Prima mantiene le sue animazioni originali.
+
+## Riporto nel parco
+
+Il parco è una scena originale ispirata ai giardini di Caserta. La facciata, gli alberi e la disposizione del prato sono stilizzati. Le mappe di Caserta usano i dati di OpenStreetMap.
+
+- Dal menu scegli Joker 4 o il modello classico. Trascina il cane nel riquadro per ruotarlo.
+- Usa frecce o WASD. Su uno schermo tattile, tieni il dito sul prato e trascinalo nella direzione di marcia.
+- In Riporto segui il cerchio per anticipare il primo rimbalzo. Per scattare mentre corri usa lo spazio o il fulmine. Lo scatto dura 1,15 secondi e si può usare ogni 4 secondi.
+- Consegna la pallina alla coperta entro 90 secondi. Ogni consegna vale un punto, oppure due se Joker l’ha presa prima del secondo rimbalzo. Il record tiene conto dei punti. I record precedenti rimangono nel browser.
+- In tutti i giochi, premi P, Esc o il tasto di pausa per fermarti. Puoi riprendere, ricominciare o tornare al menu. Cambiando scheda la partita va in pausa. Se ricarichi la pagina perdi il turno in corso.
+- La logica della pausa è in shared/session.js. La scena 3D del parco è in shared/park.js. Il menu usa shared/home.js e shared/home.css. Il codice di Riporto è in games/riporto/riporto.js.
+
+## Modelli e animazioni
+
+- `joker.html` mostra il modello 3D e le nove animazioni di Joker 4. Trascina il cane per ruotarlo.
+- `oggetti.html` raccoglie gli oggetti dei giochi. I modelli GLB sono in `assets/`.
+- `shared/dog.js` carica il cane animato e gestisce il modello classico. `shared/props.js` carica gli oggetti.
+
+Three.js r170 e moduli aggiuntivi © Three.js Authors, licenza MIT in [shared/THREE-LICENSE.txt](shared/THREE-LICENSE.txt).
 
 ## Stato e prossimi passi
 

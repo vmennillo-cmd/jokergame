@@ -1,0 +1,56 @@
+#start{justify-items:start;padding:clamp(22px,6vw,112px);background:linear-gradient(90deg,#0b35273d,transparent 70%)}
+#start .card{text-align:left;width:min(385px,43vw);padding:clamp(22px,2.4vw,36px);border:1px solid #fff9}
+#start h1{font-size:clamp(37px,4.2vw,60px);letter-spacing:-.06em;line-height:1.04;margin:10px 0 12px}
+#start p{font-size:16px;line-height:1.48;margin-bottom:20px}
+.gameName{color:#547161;font-size:12px}
+.help{display:flex;align-items:center;justify-content:space-between;font-size:14px;border-top:1px solid #dedfd4;padding:10px 0;gap:12px}
+.help span{color:#51665a}
+.help strong{text-align:right}
+.touch{display:none}
+@media (pointer:coarse){.touch{display:inline}.desktop{display:none}}
+#start .acts{margin-top:16px;flex-wrap:nowrap}
+.go{flex:1}
+#go,.menu{border-radius:16px}
+#go{background:#ffcf56;color:#153b32;box-shadow:0 3px 0 #e7ae31}
+#go:hover{background:#ffdf79}
+#end h1{margin-top:10px;letter-spacing:-.045em}
+#final{color:#116654;margin:16px 0 12px;letter-spacing:-.04em}
+#best{border-top:1px solid #d5dacd;padding:15px 0 4px;font-weight:700}
+body #pauseGame{top:max(14px,env(safe-area-inset-top));left:auto;right:max(14px,env(safe-area-inset-right))}
+#score,#time,#goal{position:fixed;top:max(14px,env(safe-area-inset-top));height:46px;font-size:15px;font-weight:700;display:flex;align-items:center;border-radius:17px;padding:0 16px;box-shadow:0 2px 6px #143c301c;background:#fffdf6f5}
+#score{left:max(14px,env(safe-area-inset-left))}
+#time{right:calc(max(14px,env(safe-area-inset-right)) + 54px)}
+#time.urgent{color:#af371d;background:#fff3dc}
+#goal{background:#0b4034ea;left:50%;transform:translateX(-50%);color:white;gap:9px;white-space:nowrap;pointer-events:none}
+#arrow{width:24px;height:24px;flex:none}
+#msg{top:26%;text-shadow:none;font-size:clamp(16px,3vw,23px)}
+#msg.on{margin:auto;width:max-content;max-width:94%;background:#ffda69;color:#174536;padding:9px 16px;border-radius:16px;box-shadow:0 4px 14px #253c231f}
+#target{position:fixed;top:0;left:0;pointer-events:none;border-radius:12px;background:#124337ee;font-size:13px;font-weight:760;color:#fff;padding:6px 10px;box-shadow:0 1px 5px #0f251f30;white-space:nowrap}
+#target:after{content:'';position:absolute;top:100%;left:50%;margin-left:-7px;border-top:8px solid #124337ee;border-inline:7px solid transparent}
+#sprint{position:fixed;bottom:max(24px,env(safe-area-inset-bottom));right:max(24px,env(safe-area-inset-right));width:97px;height:97px;color:#153b32;background:#ffda59;border:3px solid #fff6cf;box-shadow:0 4px 0 #a57521,0 6px 16px #132f2852;display:grid;place-content:center;justify-items:center;border-radius:50%;font:inherit;font-weight:750;font-size:15px;cursor:pointer;touch-action:none}
+#sprint svg{width:31px;height:31px}
+#meter{width:48px;height:5px;border-radius:4px;background:linear-gradient(to right,#124337 var(--charge,100%),#10322826 var(--charge,100%));margin-top:6px}
+#sprint:active{transform:translateY(3px)}
+#sprint:disabled{background:#f8fae8db;box-shadow:0 4px 0 #42684e;color:#345749;cursor:auto}
+#sprint.active{background:#ffb33f;color:#16382d}
+@media(max-width:680px){
+ #start{padding:10px 12px max(16px,env(safe-area-inset-bottom));align-items:safe end;justify-items:center;background:linear-gradient(0deg,#1331185c,transparent 73%)}
+ #start .card{width:min(410px,100%);padding:20px}
+ #start h1{font-size:35px;margin:6px 0}
+ #start p{font-size:15px;margin-bottom:12px}
+ .help{padding:7px 0}
+ #start .acts{margin-top:11px}
+ #score,#time{padding:0 11px;font-size:13px}
+ #goal{top:calc(max(14px,env(safe-area-inset-top)) + 54px);font-size:14px;height:39px}
+ #sprint{width:84px;height:84px;right:17px;bottom:max(22px,env(safe-area-inset-bottom))}
+ #sprint svg{width:26px;height:26px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #start{align-items:safe center;justify-items:start;padding:10px 16px}
+ #start .card{padding:14px;width:min(385px,52vw)}
+ #start h1{font-size:29px;margin:5px 0}
+ #start p{font-size:13px;margin:0 0 9px}
+ .help{padding:4px 0;font-size:13px}
+ #start .acts{margin-top:6px}
+ #sprint{width:76px;height:76px}
+}

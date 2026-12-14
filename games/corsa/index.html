@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Joker · Corsa a Caserta</title>
@@ -61,7 +62,8 @@
 
 <script type="module">
 import * as THREE from '../../shared/three.module.min.js';
-import { createJoker } from '../../shared/joker.js';
+import { prop } from '../../shared/props.js';
+import { createJoker } from '../../shared/dog.js';
 import { createStage, lowEnd } from '../../shared/stage.js';
 import { createControls } from '../../shared/controls.js';
 import { createWalker } from '../../shared/walker.js';
@@ -74,7 +76,14 @@ const ctl = createControls($('c'), $('stick'), $('knob'));
 const walk = createWalker(camera, { maxV: 8, dist: 4.6, height: 2.3, look: 0.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
-const joker = createJoker({ detail: lowEnd ? 0.7 : 1 }); scene.add(joker.group);
+const button = $('go'), caption = button.textContent;
+button.disabled = true;
+button.textContent = 'Carico Joker…';
+const joker = await createJoker({ detail: lowEnd ? 0.7 : 1 });
+scene.add(joker.group);
+button.disabled = false;
+button.textContent = caption;
+document.documentElement.dataset.joker = joker.tripo ? 'tripo' : 'classico';
 
 // ---------------- regole ----------------
 const GATE_PEN = 30, GATE_R = 5.5;                 // penalità per porta saltata (s), raggio per prenderla (m)
@@ -124,6 +133,14 @@ for (let k = 1; k <= NG; k++) {
   const mat = new THREE.MeshBasicMaterial({ map: bannerTex(last ? 'ARRIVO' : 'PORTA ' + k, last ? 'chk' : '#ffffff'), side: THREE.DoubleSide, color: 0xffffff });
   const ban = new THREE.Mesh(new THREE.PlaneGeometry(wl + wr, 0.8), mat); ban.position.set((wl - wr) / 2, 3.1, 0); ban.rotation.y = Math.PI; // la scritta guarda chi arriva
   g.add(pl, pr, ban); scene.add(g);
+  prop('arco', model => {
+    pl.visible = pr.visible = false;
+    model.position.x = (wl - wr) / 2;
+    model.scale.set((wl + wr) / 6, .9, .88);
+    ban.position.set(model.position.x, 3.63, -.46);
+    ban.scale.x = .55;
+    g.add(model);
+  });
   gates.push({ k, d, x, y, g, mat, last, state: 0 }); // state: 0 da fare, 1 presa, 2 saltata
 }
 const trackEl = $('track');
@@ -145,6 +162,21 @@ for (let i = 0; i < NFLOCK; i++) for (let j = 0; j < 4; j++) {
   b.position.y = 0.14; h.position.set(0, 0.25, 0.15); wl.position.set(0.06, 0.17, 0); wr.position.set(-0.06, 0.17, 0); wr.rotation.y = Math.PI; g.add(b, h, wl, wr); scene.add(g);
   pigeons.push({ g, wl, wr, flock: i, x: 0, y: 0, z: 0, vx: 0, vy: 0, fly: -1, hit: false });
 }
+prop('cono', model => {
+  for (const c of cones) {
+    c.g.clear();
+    const cone = model.clone();
+    cone.castShadow = true;
+    c.g.add(cone);
+  }
+});
+prop('piccione', model => {
+  for (const p of pigeons) {
+    p.bird = model.clone();
+    p.g.children[0].visible = p.g.children[1].visible = false;
+    p.g.add(p.bird);
+  }
+});
 function placeObstacles() {
   const used = [], spot = (lo, hi, side) => { for (let n = 0; n < 40; n++) { const d = lo + rnd() * (hi - lo); if (nearGate(d) || used.some((u) => Math.abs(u - d) < 25)) continue;
     const p0 = routeAt(d - 10), p1 = routeAt(d + 10); if (p0[2] * p1[2] + p0[3] * p1[3] < 0.9) continue; // niente ostacoli nascosti dietro una curva
@@ -220,6 +252,7 @@ $('back').addEventListener('click', () => { const [x, y, ux, uy] = routeAt(prog)
 function bump(kind) { if (!running) return; const [p, s, txt] = HIT[kind]; time += p; hitPen += p; hits++; kinds[kind] = (kinds[kind] || 0) + 1; stun = s; walk.speed = 0; say(txt); }
 
 function step(dt, draw = true) {
+  if(session.paused)return;
   t += dt;
   const [ix, iy] = ctl.read();
   if (playing && !running && Math.hypot(ix, iy) > 0.08) running = true;   // il cronometro parte al primo movimento
@@ -250,6 +283,11 @@ function step(dt, draw = true) {
   // movimento degli ostacoli
   for (const c of cones) if (c.hit && c.fall < 1) { c.fall = Math.min(1, c.fall + dt * 4); c.x += Math.sin(c.dir) * dt * 3 * (1 - c.fall); c.y -= Math.cos(c.dir) * dt * 3 * (1 - c.fall); at(c.g, c.x, c.y, c.dir); c.g.rotation.x = c.fall * 1.5; c.g.position.y = 0.12 * c.fall; }
   for (const p of pigeons) { if (!p.g.visible) continue;
+    if (p.bird) {
+      // Mantieni l'animazione delle ali solo durante il decollo.
+      p.wl.visible = p.wr.visible = p.fly >= 0;
+      p.bird.rotation.x = p.fly >= 0 ? -.32 : .035 * Math.sin(t * 6 + p.x);
+    }
     if (p.fly < 0 && Math.hypot(p.x - px, p.y - py) < 5.2 && walk.speed > 1) { p.fly = 0; const a = Math.atan2(p.y - py, p.x - px) + (rnd() - 0.5); p.vx = Math.cos(a) * 3; p.vy = Math.sin(a) * 3; }
     if (p.fly >= 0) { p.fly += dt; if (p.fly > 0.38) { p.z += dt * 2.6; p.x += p.vx * dt; p.y += p.vy * dt; } p.wl.rotation.z = Math.sin(t * 40) * 0.9; p.wr.rotation.z = -p.wl.rotation.z;
       if (p.z > 14) p.g.visible = false; at(p.g, p.x, p.y, Math.atan2(p.vx, -p.vy)); p.g.position.y = p.z; }
@@ -282,12 +320,11 @@ function step(dt, draw = true) {
   }
 }
 placeObstacles(); walk.face(startH);
-let last = performance.now();
-function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
-requestAnimationFrame(loop);
+import { runGame } from '../../shared/session.js';
+const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Corsa'});
 window.__g = { step, inp: ctl.inp, start, route: R, routeAt, LEN, blocked: city.blocked, gates: () => gates.map((g) => ({ k: g.k, d: g.d, x: g.x, y: g.y, state: g.state })),
   obstacles: () => ({ cones: cones.filter((c) => !c.hit).map((c) => [c.x, c.y]), puddles: puddles.map((p) => [p.x, p.y, p.r]), pigeons: pigeons.filter((p) => p.z < 0.6 && p.g.visible).map((p) => [p.x, p.y]), bikes: bikes.filter((b) => b.d >= 0 && !b.hit).map((b) => [b.x, b.y]) }),
-  st: () => ({ x: px, y: py, yaw: walk.camYaw, heading: walk.heading, time, prog, taken, missed, hits, hitPen, kinds, playing, running, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
+  st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, heading: walk.heading, time, prog, taken, missed, hits, hitPen, kinds, playing, running, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
 </script>
 </body>
 </html>
