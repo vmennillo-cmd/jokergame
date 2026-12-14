@@ -1,5 +1,5 @@
-import {settings} from './settings.js';
-import {chime} from './sound.js';
+import {settings} from './settings.js?v=12';
+import {chime} from './sound.js?v=12';
 // Un solo ciclo per animazione e logica. Durante la pausa non scorre il tempo
 // di gioco, nemmeno se la pagina resta in background a lungo.
 export function runGame({step, controls, active, restart, title, onPause}) {

@@ -1,4 +1,4 @@
-import {prefs} from './settings.js';
+import {prefs} from './settings.js?v=12';
 // Comandi comuni: joystick che compare dove si tocca, frecce/WASD.
 // inp è il joystick (x a destra, y in avanti, -1..1): il pilota automatico lo scrive direttamente.
 export function createControls(canvas, stick, knob) {

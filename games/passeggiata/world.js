@@ -1,9 +1,13 @@
-import {resolution} from '../../shared/settings.js';
+import {addMallards} from './mallards.js';
+import {createTracks} from './tracks.js';
+import {daylight} from './daylight.js';
+import {silhouette} from './silhouette.js';
+import {prefs,resolution} from '../../shared/settings.js?v=12';
 import * as T from '../../shared/three.module.min.js';
-import {createJoker,choice} from '../../shared/dog.js?v=11';
-import {floorY,makeTerrain,clamp} from './terrain.js?v=11';
-import {createScenery} from './scenery.js';
-import {addLake} from './lake.js';
+import {createJoker,choice} from '../../shared/dog.js?v=12';
+import {floorY,makeTerrain,clamp,smooth} from './terrain.js?v=12';
+import {createScenery} from './scenery.js?v=12';
+import {addLake} from './lake.js?v=12';
 
 export async function makeWorld(canvas){
   const compact=matchMedia('(pointer:coarse)').matches||innerWidth<740;
@@ -18,14 +22,24 @@ export async function makeWorld(canvas){
   const radius=compact?19:26;
   Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:.5,far:132});
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.023;sun.shadow.bias=-.00022;
-  scene.add(new T.HemisphereLight(0xd3e6ff,0xa59376,1.48),sun,sun.target);
+  const hemi=new T.HemisphereLight();
+  scene.add(hemi,sun,sun.target);
   const [maps,dog]=await Promise.all([makeTerrain(scene,compact),createJoker({detail:compact&&choice()==="classico"?.63:1})]);
   const scenery=createScenery(scene,maps,compact);
-  const lake=addLake(scene,renderer,compact);
+  const {light,apply}=daylight(scene,sun,hemi,maps.sky);
+  const flock=addMallards(scene);
+  camera.layers.enable(1);
+  const lake=addLake(scene,renderer,compact,light);
+  const shade=silhouette(renderer,dog,maps.soil,scenery.pier,compact);
   document.documentElement.dataset.joker=dog.tripo?'tripo':'classico';
   // Le ombre della vegetazione restano ferme fra un settore e l'altro.
   // Una penombra aderente al terreno si muove con il cane.
-  dog.group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
+  dog.group.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=false;o.receiveShadow=true;
+    if(compact&&o.name==='Ciuffi')o.material.color.multiplyScalar(.72);
+  });
+  const tracks=createTracks(scene);
   const footprint=new T.Group();
   scene.add(footprint);footprint.add(dog.group);
   const disc=document.createElement('canvas');disc.width=disc.height=128;
@@ -51,20 +65,31 @@ export async function makeWorld(canvas){
     const fx=Math.sin(heading)*.23,fz=Math.cos(heading)*.23;
     const pitch=clamp(Math.atan2(floorY(x-fx,z-fz)-floorY(x+fx,z+fz),.46),-.42,.42);
     const tilt=clamp(Math.atan2(floorY(x+fz,z-fx)-floorY(x-fz,z+fx),.46),-.32,.32);
-    footprint.rotation.set(pitch,heading,tilt,'YXZ');
+    const follow=dt?1-Math.exp(-dt*20):1;
+    const r=footprint.rotation;
+    r.set(r.x+(pitch-r.x)*follow,heading,r.z+(tilt-r.z)*follow,'YXZ');
     const t=state.clipTime;
     const jump=state.clip==='Salta'?Math.max(0,(t-.2)*(.7-t))*16:0;
     shadow.material.opacity=1-.6*jump;
     shadow.scale.setScalar(1+.25*jump);
-    dog.update(dt,{clip:state.clip,clipTime:state.clipTime,speed,pant:true,calm:state.sniff>0,turn:state.turn});
-    if(Math.hypot(tx-x,tz-z)>8){
-      tx=x;tz=z;sun.target.position.set(x,h,z);sun.position.set(x-47,h+52,z+20);
+    const bird=flock.update(dt,state);
+    let interest;
+    if(bird&&!state.clip&&!state.sniff&&speed<.26){
+      const offset=Math.atan2(bird.x-x,bird.z-z)-heading;
+      const yaw=Math.atan2(Math.sin(offset),Math.cos(offset));
+      if(Math.abs(yaw)<1.32)interest={yaw:clamp(yaw,-.66,.66),nod:Math.atan2(h+.17,Math.hypot(x-bird.x,z-bird.z))};
+    }
+    dog.update(dt,{...tracks(dt,state),interest,clip:state.clip,clipTime:state.clipTime,speed,pant:true,calm:state.sniff>0,turn:state.turn});
+    if(apply()||Math.hypot(tx-x,tz-z)>8){
+      tx=x;tz=z;sun.target.position.set(x,h,z);sun.position.copy(sun.target.position).addScaledVector(light.direction.value,65);
       renderer.shadowMap.needsUpdate=true;
     }
   }
   const {obstacles}=scenery;
   function render(time,state){
-    const {x,z,yaw,pitch,distance}=state;
+    const {x,z,yaw,distance}=state;
+    const overlook=prefs.camera?smooth(8,11.6,-z)*(1-smooth(1.2,1.8,Math.abs(x))):0;
+    const pitch=state.pitch+.095*overlook*smooth(.6,1,Math.cos(yaw));
     const dx=Math.sin(yaw),dz=-Math.cos(yaw);
     const h=floorY(x,z)+.31;
     let length=distance*Math.cos(pitch);
@@ -78,7 +103,8 @@ export async function makeWorld(canvas){
     const eye=Math.max(h+length*Math.tan(pitch),floorY(cx,cz)+.32,.37);
     camera.position.set(cx,eye,cz);
     camera.lookAt(x+dx*.5,h+(eye-h)*.50,z+dz*.5);
-    scenery.update(time,camera);lake(time,camera);
+    shade(footprint.position,light.direction.value);
+    scenery.update(time,camera);lake(time,camera,flock.water.visible&&Math.hypot(x,z+15)<15);
     renderer.render(scene,camera);
   }
   function adapt(value){

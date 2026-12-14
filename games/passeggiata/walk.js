@@ -1,11 +1,11 @@
-import {bindTouch} from '../../shared/controls.js?v=11';
-import {prefs,change,volume} from '../../shared/settings.js';
-import {unlock,silence,bark,landing} from '../../shared/sound.js';
-import {makeWorld} from './world.js?v=11';
-import {stops} from './scenery.js';
-import {clamp,smooth,shore,height,outer,trail,PIER} from './terrain.js';
-import {createAmbience} from './ambience.js?v=11';
-import {runGame} from '../../shared/session.js?v=11';
+import {bindTouch} from '../../shared/controls.js?v=12';
+import {prefs,change,volume} from '../../shared/settings.js?v=12';
+import {unlock,silence,bark,landing,breath} from '../../shared/sound.js?v=12';
+import {makeWorld} from './world.js?v=12';
+import {stops} from './scenery.js?v=12';
+import {clamp,smooth,shore,floorY,outer,trail,PIER} from './terrain.js?v=12';
+import {createAmbience} from './ambience.js?v=12';
+import {runGame} from '../../shared/session.js?v=12';
 
 const $=id=>document.getElementById(id);
 const {abs,sin,cos,hypot,atan2,PI}=Math;
@@ -13,6 +13,7 @@ const canvas=$('c'),map=$('map'),ambience=createAmbience();
 $('city').search=location.search;
 const world=await makeWorld(canvas).catch(error=>{$('err').style.display='grid';throw error});
 const keys=new Set(),pointers=new Map(),inp={x:0,y:0};
+let exertion=0,nextBreath=0;
 let playing=false,walked=0,time=0,running=false,clean=false,stick=null,tips=0,toastTimer;
 const state={clip:null,clipTime:0,x:0,z:7.3,yaw:-.21,pitch:.28,distance:2.38,heading:.67,speed:0,sniff:0,turn:0};
 
@@ -87,10 +88,11 @@ function manually(){
 }
 function locate(s){
   stopAction();
+  exertion=nextBreath=0;
   clear();
-  Object.assign(state,{x:s.x,z:s.z,yaw:s.yaw,pitch:.33,distance:2.53,
+  Object.assign(state,{x:s.x,z:s.z,yaw:s.yaw,pitch:.245,distance:2.53,
     heading:PI-s.yaw,speed:0,sniff:0,turn:0});
-  world.place(0,state);
+  world.place(0,{...state,teleport:true});
   refresh();
 }
 function start(){
@@ -105,8 +107,9 @@ function start(){
 function refresh(){
   const {x,z}=state;
   const nearest=stops.find(s=>hypot(s.x-x,s.z-z)<13);
-  const title=nearest?.name||(abs(x)<1.6&&z>=-12&&z<=0?'Il pontile':
-     shore(x,z)<3?'Lungolago':trail(x,z)<1.6?'Sentiero':'Prato');
+  const onPier=abs(x)<1.6&&z>=-12&&z<=0;
+  const title=onPier?'Il pontile':floorY(x,z)<0?'Acqua bassa':shore(x,z)<2?'Lungolago':
+    nearest?.name||(trail(x,z)<1.6?'Sentiero':'Prato');
   if($('location').textContent!==title)$('location').textContent=title;
   const text=walked<1000?Math.floor(walked)+' m':(walked/1000).toFixed(2).replace('.',',')+' km';
   if($('metres').textContent!==text)$('metres').textContent=text;
@@ -116,7 +119,7 @@ function legal(x,z){
   const onDeck=abs(state.x)<=PIER.width&&state.z<0&&state.z>=PIER.end;
   if(onDeck&&z<0)return abs(x)<=PIER.width&&z>=PIER.end;
   if(abs(x)<1.62&&z<0&&z>=-12)return abs(x)<=PIER.width&&state.z>=0&&abs(state.x)<=PIER.width+.06;
-  if(outer(x,z)>.99||height(x,z)<.06)return false;
+  if(outer(x,z)>.99||floorY(x,z)<-.065)return false;
   for(const p of world.obstacles){
     const dx=p.x-x,dz=p.z-z;
     if(dx*dx+dz*dz<(p.r+.13)**2)return false;
@@ -135,13 +138,14 @@ function advance(dt,elapsed){
   state.yaw+=dt*1.95*(keys.has('KeyE')-keys.has('KeyQ'));
   let desired=0;
   if(magnitude>.075){
-    state.sniff=0;
+    tips=0;state.sniff=0;
     const goal=PI-state.yaw-atan2(dx,dy);
     const error=atan2(sin(goal-state.heading),cos(goal-state.heading));
     state.heading+=error*(1-Math.exp(-dt*12.3));
     state.turn=clamp(error,-1,1);
     const fast=running||keys.has('ShiftLeft')||keys.has('ShiftRight');
-    desired=(fast?5.15:1.85)*magnitude*clamp(1.32-abs(error)*.43);
+    const traction=.64+.36*smooth(-.065,.07,floorY(state.x,state.z));
+    desired=(fast?3.26:1.49)*traction*magnitude*clamp(1.32-abs(error)*.43);
   }else{
     state.turn=0;
     state.sniff=Math.max(0,state.sniff-dt);
@@ -173,11 +177,11 @@ function photo(){
 }
 function behind(){
   autoView=false;
-  state.yaw=PI-state.heading;state.pitch=.33;state.distance=2.53;
+  state.yaw=PI-state.heading;state.pitch=.245;state.distance=2.53;
 }
 function sniff(){
   stopAction();silence();
-  state.sniff=1.4;state.speed=0;clear();canvas.focus({preventScroll:true});
+  unlock();nextBreath=0;state.sniff=1.4;state.speed=0;clear();canvas.focus({preventScroll:true});
 }
 function zoom(d){manually();state.distance=clamp(d,1.05,6)}
 function around(dx,dy){
@@ -303,18 +307,33 @@ stops.forEach((s,i)=>{
   b.onclick=()=>{map.close();locate(s);time+=.2};
   $('dest').appendChild(b);
 });
+// Il respiro segue lo sforzo senza imporre limiti al giocatore.
+function respiration(dt){
+  const effort=smooth(1.7,3.2,state.speed);
+  exertion+=(effort-exertion)*(1-Math.exp(-dt*(effort>exertion?.56:.19)));
+  nextBreath-=dt;
+  if(state.clip||nextBreath>0)return;
+  if(state.sniff>.65){
+    breath(true);
+    nextBreath=.24+Math.random()*.1;
+  }else if(!state.sniff&&exertion>.29){
+    breath(false,exertion);
+    nextBreath=.71-.31*exertion+Math.random()*.06;
+  }
+}
 let slow=0,frames=0;
 function step(dt,draw=true,elapsed=dt,now){
   if(session.paused||map.open)return;
-  time+=dt;
+  time+=Math.min(.18,elapsed);
   if(playing){
     // Limita il primo intervallo al tempo trascorso dal tocco.
     const actionDt=state.clip&&now!=null?Math.min(elapsed,Math.max(0,(now-actionStart)/1000)):elapsed;
     advance(Math.min(.12,elapsed),actionDt);refresh();tips-=elapsed;
     if(tips<=0)$('guide').classList.add('fade');
-    ambience.update(dt,Math.max(0,shore(state.x,state.z)));
+    respiration(Math.min(.2,elapsed));
+    ambience.update(Math.min(.2,elapsed),Math.max(0,shore(state.x,state.z)),state);
   }
-  world.place(Math.min(.18,elapsed),state);
+  world.place(Math.min(.12,elapsed),state);
   if(!draw)return;
   world.render(time,framed());
   if(frames++<160&&dt>=.042&&++slow===12)world.adapt(.77);

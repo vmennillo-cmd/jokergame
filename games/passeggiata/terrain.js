@@ -76,10 +76,7 @@ export async function makeTerrain(scene,compact){
     tex.colorSpace=T.SRGBColorSpace;
     if(tex!==sky){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=compact?2:4}
   }
-  sky.mapping=T.EquirectangularReflectionMapping;
-  scene.background=sky;
-  scene.backgroundRotation.y=1.88;
-  scene.backgroundIntensity=1.07;
+
   // Maglia più fitta sul sentiero e in prossimità dell'acqua, più larga in quota.
   const inside=compact?124:172,edge=compact?65:88,n=2*(inside+edge);
   const geometry=new T.PlaneGeometry(1,1,n,n),p=geometry.attributes.position;
@@ -142,5 +139,5 @@ export async function makeTerrain(scene,compact){
   const land=new T.Mesh(geometry,soil);
   land.receiveShadow=true;land.name='Bacino e crinali';
   scene.add(land);
-  return {rock,stones,soil};
+  return {rock,stones,soil,sky};
 }

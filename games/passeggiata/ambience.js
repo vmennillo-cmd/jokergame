@@ -1,7 +1,8 @@
-import {volume} from '../../shared/settings.js';
+import {volume} from '../../shared/settings.js?v=12';
 // Paesaggio sonoro locale. Il contesto nasce solo dal pulsante dell'audio.
 export function createAmbience() {
   let ctx, master, wind, shore, swell, spray, enabled=false, paused=false, suspendTimer;
+  let nextCall=0;
   let untilWave=0, untilSong=2, untilGust=0, lastDistance=-1;
   const range=(a,b)=>a+(b-a)*Math.random();
 
@@ -64,6 +65,21 @@ export function createAmbience() {
     }
   }
 
+  function call(now,distance,pan){
+    // Breve richiamo nasale della femmina vicino al pontile.
+    const n=ctx.createOscillator(),f=ctx.createBiquadFilter();
+    const amp=ctx.createGain(),p=ctx.createStereoPanner();
+    p.pan.value=pan;n.type='sawtooth';
+    f.type='bandpass';f.Q.value=2.8;
+    f.frequency.setValueAtTime(1310,now);
+    f.frequency.exponentialRampToValueAtTime(758,now+.21);
+    n.frequency.setValueCurveAtTime([260,350,312,258,233,196],now,.22);
+    const v=.12/(1+distance*.22);
+    amp.gain.setValueCurveAtTime([0,v,v*.95,v*.77,v*.51,0],now,.22);
+    n.connect(f).connect(amp).connect(p).connect(master);
+    n.start(now);n.stop(now+.23);
+  }
+
   function sync() {
     if(!ctx)return;
     clearTimeout(suspendTimer);
@@ -91,10 +107,18 @@ export function createAmbience() {
       paused=value;
       sync()?.catch(()=>{});
     },
-    update(dt,distance) {
+    update(dt,distance,state) {
       if(!enabled||paused)return;
       const now=ctx.currentTime;
       const d=Math.max(0,distance);
+      const near=Math.hypot(state.x,state.z+15);
+      nextCall=Math.max(0,nextCall-dt);
+      if(near<8&&nextCall===0){
+        const pan=Math.sin(Math.atan2(-state.x,state.z+15)-state.yaw)*.65;
+        call(now,near,pan);
+        if(state.clip==='Abbaia'||Math.random()<.42)call(now+.31,near+1,pan);
+        nextCall=range(8,18);
+      }
       if(Math.abs(lastDistance-d)>.12) {
         shore.gain.setTargetAtTime(1/(1+.08*d*d),now,.28);
         lastDistance=d;

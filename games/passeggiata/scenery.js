@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.module.min.js';
-import {height,shore,trail,rng,outer,suitability,PIER} from './terrain.js';
+import {height,shore,trail,rng,outer,suitability,PIER} from './terrain.js?v=12';
 import {addTrees} from './trees.js';
 import {addMeadow} from './meadow.js';
 import {createJetty,createBench} from './jetty.js';
@@ -100,5 +100,5 @@ export function createScenery(scene,textures,compact){
       const cover=suitability(x,z);
       return cover>0&&benches.some(([bx,bz])=>(bx-x)**2+(bz-z)**2<1.46)?0:cover;
     }});
-  return {obstacles,placements,update(t,camera){trees(t,camera);herbs(t,camera)}};
+  return {pier,obstacles,placements,update(t,camera){trees(t,camera);herbs(t,camera)}};
 }

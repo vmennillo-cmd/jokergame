@@ -1,5 +1,5 @@
 const defaults={
-  sound:true, volume:75, nature:true, quality:'auto', sensitivity:100,
+  light:'dusk', sound:true, volume:75, nature:true, quality:'auto', sensitivity:100,
   camera:!matchMedia('(prefers-reduced-motion: reduce)').matches, hints:true
 };
 export const prefs={...defaults};
@@ -35,6 +35,7 @@ export function settings(){
       </fieldset>
       <fieldset><legend>Schermo e comandi</legend>
         <label>Grafica<select name="quality"><option value="auto">Automatica</option><option value="low">Fluida</option><option value="high">Dettagliata</option></select></label>
+        <label>Luce al lago<select name="light"><option value="dawn">Mattino</option><option value="day">Giorno</option><option value="dusk">Tramonto</option></select></label>
         ${range('sensitivity','Sensibilità',50,175)}
         ${toggle('camera','Inquadra le soste al lago')}
         ${toggle('hints','Suggerimenti al lago')}

@@ -1,12 +1,12 @@
-import {chime} from '../../shared/sound.js';
+import {chime} from '../../shared/sound.js?v=12';
 import * as T from '../../shared/three.module.min.js';
 import {prop} from '../../shared/props.js';
-import {createJoker} from '../../shared/dog.js?v=11';
-import {createStage, lowEnd} from '../../shared/stage.js?v=11';
-import {createControls} from '../../shared/controls.js?v=11';
+import {createJoker} from '../../shared/dog.js?v=12';
+import {createStage, lowEnd} from '../../shared/stage.js?v=12';
+import {createControls} from '../../shared/controls.js?v=12';
 import {createWalker} from '../../shared/walker.js';
 import {getBest,setBest} from '../../shared/medals.js';
-import {runGame} from '../../shared/session.js?v=11';
+import {runGame} from '../../shared/session.js?v=12';
 import {park} from '../../shared/park.js';
 
 const $=id=>document.getElementById(id);

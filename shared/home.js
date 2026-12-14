@@ -1,6 +1,6 @@
 import {MEDAL,getBest,medalFor} from './medals.js';
-import {settings,change,prefs,volume} from './settings.js';
-import {chime} from './sound.js';
+import {settings,change,prefs,volume} from './settings.js?v=12';
+import {chime} from './sound.js?v=12';
 
 const games=[
   ['passeggiata','Passeggiata','Esplora il Lago delle Ginestre','∞','#d5eddf'],

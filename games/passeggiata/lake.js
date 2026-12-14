@@ -1,9 +1,9 @@
 import * as T from '../../shared/three.module.min.js';
-import {height,shore} from './terrain.js';
+import {height,shore} from './terrain.js?v=12';
 
 // Riflessione planare. Il piano obliquo esclude il fondale dal secondo
 // punto di vista. Aggiornamento limitato ai soli movimenti della camera.
-export function addLake(scene,renderer,compact){
+export function addLake(scene,renderer,compact,light){
   const mirror=new T.PerspectiveCamera();
   const target=new T.WebGLRenderTarget(compact?480:864,compact?320:512);
   const clip=new T.Plane(),v=new T.Vector4(),q=new T.Vector4();
@@ -20,7 +20,7 @@ export function addLake(scene,renderer,compact){
   const seconds={value:0};
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{reflection:{value:target.texture},mirrorMatrix:{value:proj},seconds},
+    uniforms:{...light,reflection:{value:target.texture},mirrorMatrix:{value:proj},seconds},
     vertexShader:`
       attribute vec2 waterData;
       varying vec3 pos;
@@ -34,7 +34,8 @@ export function addLake(scene,renderer,compact){
       }`,
     fragmentShader:`
       uniform sampler2D reflection;
-      uniform float seconds;
+      uniform float seconds,heat;
+      uniform vec3 direction,glow;
       varying vec3 pos;
       varying vec4 projected;
       varying vec2 depthBank;
@@ -66,19 +67,24 @@ export function addLake(scene,renderer,compact){
         vec3 water=mix(vec3(.047,.285,.235),vec3(.007,.112,.153),depth);
         water*=.96+.12*a+.09*b;
         vec3 rgb=mix(water,refl*vec3(.74,.97,1.03),.16+.58*fresnel);
-        float spec=pow(max(0.,dot(N,normalize(view+normalize(vec3(-.84,.93,.35))))),620.);
-        rgb+=spec*vec3(2.,1.96,1.78);
+        float spec=pow(max(0.,dot(N,normalize(view+direction))),620.);
+        rgb=mix(rgb,rgb*vec3(1.,.78,.67)+vec3(.04,.003,.001),heat*.85);
+        float scatter=pow(max(0.,dot(N,normalize(view+direction))),96.);
+        rgb+=(1.98*spec+.36*scatter)*(glow+.12);
         float alpha=clamp(.17+depth*1.35+.59*fresnel,.15,1.);
         gl_FragColor=vec4(rgb,alpha);
         #include <colorspace_fragment>
       }`
   });
   const lake=new T.Mesh(plane,mat); lake.name='Lago';lake.renderOrder=1;scene.add(lake);
-  let stamp=-10;
-  return function update(time,camera){
+  let stamp=-10,heat=-1;
+  return function update(time,camera,swimming){
     seconds.value=time;
+    if(heat!==light.heat.value){heat=light.heat.value;stamp=-10;old.identity()}
     camera.updateMatrixWorld();
-    if(old.equals(camera.matrixWorld)&&mirror.aspect===camera.aspect&&mirror.fov===camera.fov+7)return;
+    if(old.equals(camera.matrixWorld)&&mirror.aspect===camera.aspect&&mirror.fov===camera.fov+7){
+      if(!swimming||time-stamp<(compact?.24:.12))return;
+    }
     if(time>=stamp && time-stamp<(compact?.11:.056))return;
     if(camera.position.y<=0)return;
     camera.getWorldDirection(look);

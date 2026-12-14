@@ -45,6 +45,8 @@ export async function createJoker(opts = {}) {
     const neckPose=head.quaternion.clone();
     const crown=group.getObjectByName('Mantello').skeleton;
     const turn=new T.Vector3(1,0,0).transformDirection(crown.boneInverses[crown.bones.indexOf(head)]);
+    const gazeAxis=new T.Vector3(0,1,0).transformDirection(crown.boneInverses[crown.bones.indexOf(head)]);
+    let yaw=0,nod=0;
     const jaw=group.getObjectByName('Mandibola'),tongue=group.getObjectByName('Lingua');
     // La presa esclude la lingua e tiene la mandibola aperta sulla pallina.
     const jawPose=jaw?.quaternion.clone();
@@ -53,8 +55,9 @@ export async function createJoker(opts = {}) {
     function update(dt, state={}) {
       const speed=state.speed || 0;
       still=(speed<.16 && !state.calm && !state.carry && !state.clip) ? (still+dt)%17 : 0;
-      const idle=actions.Sguardo && still>11.65 && still<16.45 ? 'Sguardo' : actions.Curioso && still>5.5 && still<11.2 ? 'Curioso' : actions.Respiro && state.pant && !state.carry ? 'Respiro' : 'Fermo';
-      const name=state.clip || (state.calm ? 'Fiuto' : speed < .16 ? idle : speed < 2.8 ? 'Passo' : 'Corsa');
+      const idle=state.interest?'Fermo':actions.Sguardo && still>11.65 && still<16.45 ? 'Sguardo' : actions.Curioso && still>5.5 && still<11.2 ? 'Curioso' : actions.Respiro && state.pant && !state.carry ? 'Respiro' : 'Fermo';
+      const gait=state.galloping??(speed>=2.8);
+      const name=state.clip || (state.calm ? 'Fiuto' : speed < .16 ? idle : gait ? 'Corsa' : 'Passo');
       const action=actions[name] || actions.Fermo;
       if(state.firstFrame){mixer.stopAllAction();current=null}
       if (action !== current) {
@@ -72,6 +75,10 @@ export async function createJoker(opts = {}) {
         action.time=state.clipTime;
         action.timeScale=0;
       }
+      if(state.phase!=null&&!state.clip&&(name==='Passo'||name==='Corsa')){
+        action.time=state.phase*action.getClip().duration;
+        action.timeScale=0;
+      }
       mixer.update(dt);
       neckPose.copy(head.quaternion);
       if(jaw && tongue){
@@ -81,6 +88,14 @@ export async function createJoker(opts = {}) {
           jaw.quaternion.slerp(rot.setFromAxisAngle(jawAxis,.54),grip);
           tongue.scale.multiplyScalar(1-.97*grip);
         }
+      }
+      // L'interesse per un animale vicino si somma alla posa del collo.
+      // Ripristiniamo la posa dell'animazione prima di ogni aggiornamento.
+      yaw=dt?T.MathUtils.damp(yaw,state.interest?.yaw||0,5.6,dt):0;
+      nod=dt?T.MathUtils.damp(nod,state.interest?.nod||0,5.6,dt):0;
+      if(Math.abs(yaw)+Math.abs(nod)>.001){
+        head.quaternion.multiply(rot.setFromAxisAngle(gazeAxis,yaw));
+        head.quaternion.multiply(rot.setFromAxisAngle(turn,nod));
       }
       if(state.lift)head.quaternion.multiply(rot.setFromAxisAngle(turn, -state.lift));
       for(const e of ears){

@@ -37,9 +37,9 @@
 
 
 <script type="module">
-import { createJoker } from '../../shared/dog.js?v=11';
-import { createStage, lowEnd } from '../../shared/stage.js?v=11';
-import { createControls } from '../../shared/controls.js?v=11';
+import { createJoker } from '../../shared/dog.js?v=12';
+import { createStage, lowEnd } from '../../shared/stage.js?v=12';
+import { createControls } from '../../shared/controls.js?v=12';
 import { createWalker } from '../../shared/walker.js';
 import { buildCity } from '../../shared/city3d.js?v=11';
 import CITY from '../../shared/city.js';
@@ -94,7 +94,7 @@ function step(dt, draw = true) {
     renderer.render(scene, camera);
   }
 }
-import { runGame } from '../../shared/session.js?v=11';
+import { runGame } from '../../shared/session.js?v=12';
 const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Passeggiata'});
 window.__n = () => scene.children.filter((o) => o.isInstancedMesh).map((o) => o.count);
 window.__g = { step, inp: ctl.inp, route: CITY.route, st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, walked, street: street.textContent, tris: renderer.info.render.triangles }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };

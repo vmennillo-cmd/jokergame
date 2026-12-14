@@ -40,6 +40,10 @@ In Corsa usa Salta o la barra spaziatrice per superare i coni da 22 cm e le pozz
 
 Un paesaggio originale ispirato agli Appennini. Il percorso storico resta raggiungibile da Vai a Caserta. La versione per il browser richiede WebGL 2. Le texture fotografiche e il cielo sono risorse CC0 di Poly Haven. Gli autori e le fonti sono elencati in games/passeggiata/maps/CREDITS.txt.
 
+- Cambia la luce in Impostazioni → Luce al lago. Mattino, Giorno e Tramonto regolano il cielo, la foschia, le ombre e il riflesso sull’acqua. Il tramonto è la scelta iniziale.
+- Cammina fino in fondo al pontile e fermati vicino ai germani. Joker segue con il muso gli animali che ha davanti. Se abbaia vicino alla famiglia, gli adulti e i piccoli si allontanano. Le scie seguono la direzione del nuoto.
+- Lungo la riva, fuori dal pontile, Joker può bagnarsi le zampe fino a circa 6,5 cm di profondità. I passi muovono l’acqua. Sul sentiero e sulla sponda morbida le orme svaniscono gradualmente.
+- La distanza percorsa scandisce il passo e la corsa. Gli appoggi sul prato, sullo sterrato, sulla sponda e sulle assi producono suoni sintetici distinti. Dopo la corsa il respiro torna gradualmente tranquillo.
 - Cammina con WASD o le frecce. Trascina per ruotare la visuale, usa la rotella per lo zoom, Q ed E per ruotare, C per tornare dietro Joker e Maiusc per correre. Il pulsante Corri mantiene l’andatura fino a un secondo tocco.
 - Sul telefono trascina a sinistra dello schermo per muoverti. A destra ruota la vista. Allarga o avvicina due dita sul lato destro per lo zoom.
 - Il pulsante della mappa o il tasto M permettono di spostarti fra cinque luoghi. Il contatore somma i metri percorsi da Joker ed esclude gli spostamenti tramite mappa.
