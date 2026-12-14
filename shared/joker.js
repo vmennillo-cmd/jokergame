@@ -424,7 +424,7 @@ export function createJoker(opts = {}) {
     const relief=st.clip==='Pipì'||st.clip==='Cacca';
     if(st.clip!==S.clip || st.firstFrame){S.clip=st.clip;S.elapsed=0}
     const duration=st.clip==='Pipì'?3.8:4.8;
-    S.elapsed=relief?(st.clipTime??((S.elapsed+dt)%duration)):0;
+    S.elapsed=st.clip?(st.clipTime??((S.elapsed+dt)%duration)):0;
     const pulse=(a,b,c,d)=>sstep(a,b,S.elapsed)*(1-sstep(c,d,S.elapsed));
     const sniff=relief?pulse(.02,.47,.68,1.08):0;
     const lifted=st.clip==='Pipì'?pulse(.84,1.48,duration-.86,duration-.25):0;
@@ -492,6 +492,14 @@ export function createJoker(opts = {}) {
       legs.hr.pw.rotation.x+=.32*lifted;
     }
 
+    if(st.clip==='Salta'){
+      const lift=4.905*Math.max(0,(S.elapsed-.2)*(.7-S.elapsed));
+      body.position.y+=lift-.024*(pulse(0,.1,.11,.2)+pulse(.7,.79,.8,1));
+      for(const leg of Object.values(legs)){
+        leg.up.rotation.x-=lift*1.6;
+        leg.lo.rotation.x+=lift*2.7;
+      }
+    }
     // collo e testa
     const calm = st.calm ? 0.1 : 1;                    // calm: da fermo tiene la testa quasi immobile (confronto con le foto)
     const look = (1 - m) * 0.22 * calm * Math.sin(t * 0.55) + turn * 0.35;
@@ -511,7 +519,10 @@ export function createJoker(opts = {}) {
     const pant = 0.5 + 0.5 * Math.sin(t * (9 + 6 * r));
     const idle = 0.6 * sstep(-0.3, 0.3, Math.sin(t * 0.42 + 0.9));
     const open = relief ? 0 : st.pant != null ? st.pant : Math.max(idle * (1 - m), m * (0.6 + 0.4 * r));   // 0 = chiusa, 1 = ansima
-    S.open = damp(S.open, open, 4, dt);
+    const bark=st.clip==='Abbaia'?pulse(.08,.18,.22,.38)+pulse(.53,.64,.68,.91):0;
+    neck.rotation.x-=bark*.22;
+    head.rotation.x-=bark*.15;
+    S.open = st.clip==='Abbaia'?bark:damp(S.open, open, 4, dt);
     if (jaw) {
       jaw.rotation.x = -0.012 + S.open * (0.27 + 0.05 * pant) + 0.008 * (1 - S.open) * (0.5 + 0.5 * Math.sin(t * 2.2));
       tongue.visible = S.open > 0.05; teethLo.visible = teethUp.visible = S.open > 0.08;

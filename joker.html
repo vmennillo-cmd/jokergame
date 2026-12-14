@@ -74,7 +74,7 @@ input{accent-color:#174d3c;width:17px;height:17px}
 <span class="tag">Trascina per ruotare</span>
 <canvas id="view" aria-label="Modello animato di Joker"></canvas>
 <div id="status" role="status">Carico Joker…</div>
-<div class="tools" id="clips" aria-label="Movimento"><button aria-pressed="true">Fermo</button><button>Passo</button><button>Corsa</button><button>Fiuto</button><button data-new>Respiro</button><button data-new>Curioso</button><button data-new>Sguardo</button><button data-relief>Pipì</button><button data-relief>Cacca</button><button id="pause">Pausa</button></div>
+<div class="tools" id="clips" aria-label="Movimento"><button aria-pressed="true">Fermo</button><button>Passo</button><button>Corsa</button><button>Fiuto</button><button data-new>Respiro</button><button data-new>Curioso</button><button data-new>Sguardo</button><button data-relief>Pipì</button><button data-relief>Cacca</button><button data-relief>Salta</button><button data-relief>Abbaia</button><button id="pause">Pausa</button></div>
 </section>
 <aside>
 <img id="photo" src="modello/foto/corpo.jpg" alt="Joker in piedi con la pettorina">
@@ -86,7 +86,7 @@ input{accent-color:#174d3c;width:17px;height:17px}
 <div class="downloads"><b>File del progetto</b><a class="btn" href="assets/joker.glb" download="Joker.glb">Joker GLB</a><!-- downloads --></div>
 <script type="module">
 import * as T from './shared/three.module.min.js';
-import {createJoker,choice,remember} from './shared/dog.js';
+import {createJoker,choice,remember} from './shared/dog.js?v=11';
 const $=id=>document.getElementById(id);
 const photos=['corpo','trequarti','fronte','profilo','lingua','lato','alto','seduto'];
 const labels=['In piedi','Tre quarti','Frontale','Di profilo','Lingua','Di lato','Dall’alto','Seduto'];
@@ -181,7 +181,7 @@ function setClip(name){
 for(const b of $('clips').querySelectorAll('button:not(#pause)'))b.onclick=()=>{
  if(b.hasAttribute('data-relief')){
    $('side').click();view(b.textContent==='Pipì'?-.92:-1.43,false);
-   setClip(b.textContent);pause(false);return
+   setClip(b.textContent);firstFrame=true;pause(false);return
  }
  if(b.textContent==='Sguardo'){document.querySelector('.photos').children[reference?8:2].click();setClip('Sguardo');pause(false);return}
  const gesture=['Respiro','Curioso'].includes(b.textContent);
@@ -211,7 +211,7 @@ cv.onpointermove=e=>{if(prev!==null){yaw+=(e.clientX-prev)*.015;prev=e.clientX}}
 cv.onlostpointercapture=()=>prev=null;
 let last=performance.now();
 function loop(t){
- const dt=paused?0:Math.min(.066,(t-last)/1000);last=t;
+ const dt=paused?0:Math.min(.25,(t-last)/1000);last=t;
  if(dog){
   dog.group.rotation.y=yaw;
   const lift=clip==='Fermo'&&zoom?[0,.375,.018,.34,.11,.31,.10,.34,.08][photoIndex]:0;

@@ -64,7 +64,8 @@ export function suitability(x,z){
   return smooth(1.02,1.72,t+.24*noise(x*2,z*2))*smooth(1.6,3,d);
 }
 export const PIER={h:.65,end:-11.65,width:1.13};
-export function floorY(x,z){return abs(x)<1.52&&z<=0&&z>=-12?PIER.h:height(x,z)}
+let groundHeight=height;
+export function floorY(x,z){return abs(x)<1.52&&z<=0&&z>=-12?PIER.h:groundHeight(x,z)}
 
 export async function makeTerrain(scene,compact){
   const loader=new T.TextureLoader();
@@ -97,6 +98,16 @@ export async function makeTerrain(scene,compact){
     const beach=r<1.05?clamp(shore(x,z),-4,5):5;
     weights.setXYZW(i,path,beach,growth,smooth(.9,1.75,r));
   }
+  // Sulle pendenze segui i triangoli effettivi della griglia, anche
+  // quando il telefono usa una maglia più larga della versione desktop.
+  groundHeight=(x,z)=>{
+    if(abs(x)>=92||abs(z+28)>=81)return height(x,z);
+    const u=x*inside/92+n/2,v=(z+28)*inside/81+n/2;
+    const i=floor(u),j=floor(v),a=u-i,b=v-j,stride=n+1,k=i+j*stride;
+    const right=p.getY(k+1),below=p.getY(k+stride);
+    if(a+b<=1)return (1-a-b)*p.getY(k)+a*right+b*below;
+    return (a+b-1)*p.getY(k+stride+1)+(1-b)*right+(1-a)*below;
+  };
   geometry.setAttribute('layer',weights);
   geometry.computeVertexNormals();
   const soil=new T.MeshLambertMaterial();

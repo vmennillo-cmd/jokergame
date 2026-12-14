@@ -1,8 +1,11 @@
-import {makeWorld} from './world.js';
+import {bindTouch} from '../../shared/controls.js?v=11';
+import {prefs,change,volume} from '../../shared/settings.js';
+import {unlock,silence,bark,landing} from '../../shared/sound.js';
+import {makeWorld} from './world.js?v=11';
 import {stops} from './scenery.js';
 import {clamp,smooth,shore,height,outer,trail,PIER} from './terrain.js';
-import {createAmbience} from './ambience.js';
-import {runGame} from '../../shared/session.js';
+import {createAmbience} from './ambience.js?v=11';
+import {runGame} from '../../shared/session.js?v=11';
 
 const $=id=>document.getElementById(id);
 const {abs,sin,cos,hypot,atan2,PI}=Math;
@@ -26,21 +29,47 @@ function sprint(value){
   running=value;$('run').setAttribute('aria-pressed',String(value));
 }
 const actions=[...document.querySelectorAll('[data-clip]')];
-const durations={'Pipì':3.8,Cacca:4.8};
-let autoView=false;
+const durations={'Pipì':3.8,Cacca:4.8,Abbaia:1.3,Salta:1};
+let autoView=false,activeButton,actionStart;
 function stopAction(){
+  if(activeButton){
+    activeButton.setAttribute('aria-pressed','false');
+    activeButton.style.removeProperty('--progress');
+    activeButton=null;
+  }
   state.clip=null;state.clipTime=0;autoView=false;
-  for(const button of actions)button.setAttribute('aria-pressed','false');
 }
 function beginAction(button){
-  if(!playing||map.open||session.paused||state.clip)return;
-  state.clip=button.dataset.clip;state.clipTime=0;
-  state.sniff=state.turn=state.speed=0;
-  autoView=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!playing||map.open||session.paused)return;
+  unlock();silence();
+  stopAction();
+  activeButton=button;actionStart=performance.now();
+  state.clip=button.dataset.clip;
+  state.sniff=0;
+  if(state.clip!=='Salta')state.turn=state.speed=0;
+  autoView=prefs.camera && ['Pipì','Cacca'].includes(state.clip);
   button.setAttribute('aria-pressed','true');
-  clear();tips=0;$('guide').classList.add('fade');canvas.focus({preventScroll:true});
+  tips=0;$('guide').classList.add('fade');canvas.focus({preventScroll:true});
 }
-for(const button of actions)button.onclick=()=>beginAction(button);
+for(const button of actions)bindTouch(button,()=>beginAction(button));
+function tickAction(elapsed){
+  const {clip,clipTime:prev}=state;
+  const duration=durations[clip];
+  // Non saltare la posa fondamentale se il telefono perde fotogrammi.
+  let t=prev+elapsed;
+  const cues=clip==='Salta'?[.45]:clip==='Abbaia'?[.18,.64]:[1.65];
+  for(const cue of cues){
+    if(prev<cue && t>cue+.12){t=cue;break}
+  }
+  if(clip==='Abbaia'){
+    if(prev<.1&&t>=.1)bark(false);
+    if(prev<.56&&t>=.56)bark(true);
+  }
+  if(clip==='Salta'&&prev<.7&&t>=.7)landing();
+  if(t>=duration){stopAction();return}
+  state.clipTime=t;
+  activeButton.style.setProperty('--progress',(100*t/duration)+'%');
+}
 // La camera si sposta sul fianco e torna alla direzione di marcia.
 // Anche durante la sosta si può prendere il controllo con il dito o il mouse.
 function framed(){
@@ -65,9 +94,9 @@ function locate(s){
   refresh();
 }
 function start(){
-  playing=true;time=0;walked=0;tips=7;sprint(false);
+  playing=true;unlock();syncSound();time=0;walked=0;tips=7;sprint(false);
   $('intro').hidden=true;$('hud').hidden=false;
-  $('guide').classList.remove('fade');
+  $('guide').classList.toggle('fade',!prefs.hints);
   $('toast').hidden=true;
   clean=false;
   locate({...stops[0],z:7.3});
@@ -94,11 +123,10 @@ function legal(x,z){
   }
   return true;
 }
-function advance(dt){
+function advance(dt,elapsed){
   if(state.clip){
-    state.clipTime+=dt;
-    if(state.clipTime<durations[state.clip])return;
-    stopAction();
+    tickAction(elapsed);
+    if(state.clip&&state.clip!=='Salta')return;
   }
   const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');
   const up=keys.has('KeyW')||keys.has('ArrowUp'),down=keys.has('KeyS')||keys.has('ArrowDown');
@@ -148,13 +176,14 @@ function behind(){
   state.yaw=PI-state.heading;state.pitch=.33;state.distance=2.53;
 }
 function sniff(){
-  if(state.clip)return;
+  stopAction();silence();
   state.sniff=1.4;state.speed=0;clear();canvas.focus({preventScroll:true});
 }
 function zoom(d){manually();state.distance=clamp(d,1.05,6)}
 function around(dx,dy){
   manually();
-  state.yaw-=dx*3.7/Math.min(innerWidth,850);state.pitch=clamp(state.pitch+dy*.004,.045,1.04);
+  const sensitivity=prefs.sensitivity/100;
+  state.yaw-=dx*sensitivity*3.7/Math.min(innerWidth,850);state.pitch=clamp(state.pitch+dy*sensitivity*.004,.045,1.04);
 }
 canvas.addEventListener('wheel',e=>{
   if(!playing||session.paused||map.open)return;
@@ -175,7 +204,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{
   const x=e.clientX,y=e.clientY;
   if(stick?.id===e.pointerId){
-    const dx=x-stick.x,dy=y-stick.y,len=Math.max(41,hypot(dx,dy));
+    const dx=x-stick.x,dy=y-stick.y,len=Math.max(4100/prefs.sensitivity,hypot(dx,dy));
     inp.x=dx/len;inp.y=-dy/len;
     $('knob').style.transform='translate('+inp.x*35+'px,'+(-inp.y*35)+'px)';
     if(hypot(dx,dy)>6)stick.moved=true;
@@ -196,14 +225,20 @@ function release(e){
   if(clean&&e.type==='pointerup'&&p&&!p.moved&&!p.pinch)photo();
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release);
-let muted=true;
-$('sound').onclick=async()=>{
-  muted=!(await ambience.toggle());
-  $('sound').setAttribute('aria-pressed',String(!muted));
-  $('sound').querySelector('use').setAttribute('href',muted?'#silent':'#volume');
-};
+function syncSound(){
+  const enabled=volume()>0;
+  if(playing)ambience.set(enabled&&prefs.nature);
+  $('sound').setAttribute('aria-pressed',String(enabled));
+  $('sound').querySelector('use').setAttribute('href',enabled?'#volume':'#silent');
+}
+addEventListener('preferences',()=>{
+  syncSound();
+  if(!prefs.camera)manually();
+  $('guide').classList.toggle('fade',!prefs.hints||tips<=0);
+});
+$('sound').onclick=()=>{change({sound:!volume(),volume:prefs.volume||75});unlock()};
 $('photo').onclick=photo;$('center').onclick=behind;
-$('run').onclick=()=>sprint(!running);$('sniff').onclick=sniff;
+bindTouch($('run'),()=>sprint(!running));bindTouch($('sniff'),sniff);
 function showMap(){clear();tips=0;drawMap();map.showModal()}
 $('showMap').onclick=showMap;$('closeMap').onclick=()=>map.close();
 map.onclose=()=>{clear();canvas.focus({preventScroll:true})};
@@ -220,6 +255,8 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.code==='Digit1'||e.code==='Numpad1')beginAction(actions[0]);
   if(e.code==='Digit2'||e.code==='Numpad2')beginAction(actions[1]);
+  if(e.code==='KeyB')beginAction(actions[2]);
+  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();beginAction(actions[3])}
   if(e.code==='KeyF')sniff();
   if(e.code==='KeyH')photo();
   if(e.code==='KeyR')sprint(!running);
@@ -267,21 +304,23 @@ stops.forEach((s,i)=>{
   $('dest').appendChild(b);
 });
 let slow=0,frames=0;
-function step(dt,draw=true){
+function step(dt,draw=true,elapsed=dt,now){
   if(session.paused||map.open)return;
   time+=dt;
   if(playing){
-    advance(dt);refresh();tips-=dt;
+    // Limita il primo intervallo al tempo trascorso dal tocco.
+    const actionDt=state.clip&&now!=null?Math.min(elapsed,Math.max(0,(now-actionStart)/1000)):elapsed;
+    advance(Math.min(.12,elapsed),actionDt);refresh();tips-=elapsed;
     if(tips<=0)$('guide').classList.add('fade');
     ambience.update(dt,Math.max(0,shore(state.x,state.z)));
   }
-  world.place(dt,state);
+  world.place(Math.min(.18,elapsed),state);
   if(!draw)return;
   world.render(time,framed());
-  if(frames++<160&&dt>=.042&&++slow===32)world.adapt(.77);
+  if(frames++<160&&dt>=.042&&++slow===12)world.adapt(.77);
 }
 const session=runGame({step,controls:{clear},active:()=>playing,restart:start,title:'Lago delle Ginestre',
-  onPause(paused){if(map.open)map.close();if(clean)photo();ambience.pause(paused)}});
+  onPause(paused){if(paused)silence();if(map.open)map.close();if(clean)photo();ambience.pause(paused)}});
 step(0);
 $('go').disabled=false;$('go').querySelector('span').textContent='Passeggia con Joker';
 window.__g={step,inp,start,st:()=>({...state,y:-state.z,walked,playing,paused:session.paused}),

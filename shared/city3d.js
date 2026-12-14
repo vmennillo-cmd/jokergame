@@ -1,6 +1,7 @@
 // Caserta in 3D dai dati di shared/city.js (OpenStreetMap: x = est, y = nord, in metri; nel mondo 3D Z = -y).
 // buildCity(scene, CITY) aggiunge alla scena strade, edifici, alberi, auto, persone e insegne,
 // e restituisce le funzioni per muoversi in città e disegnare la mappa.
+import {addTrees} from '../games/passeggiata/trees.js?v=11';
 import * as THREE from './three.module.min.js';
 
 export function buildCity(scene, CITY) {
@@ -32,7 +33,19 @@ export function buildCity(scene, CITY) {
         for (let d = (8 - acc % 8) % 8; d + 3 < l; d += 8) quad(a[0] + ux * d, a[1] + uy * d, a[0] + ux * (d + 3), a[1] + uy * (d + 3), 0.14, 0.04, 0xe6e2d6, 0); acc += l; } }
     for (const [x, y, a] of CITY.cross) { const ux = Math.cos(a), uy = Math.sin(a); for (let i = -3; i <= 3; i++) { const cx = x - uy * i * 1.0, cy = y + ux * i * 1.0; quad(cx - ux * 1.6, cy - uy * 1.6, cx + ux * 1.6, cy + uy * 1.6, 0.5, 0.045, 0xece8dc, 0); } }
     for (let i = 0; i + 1 < CITY.route.length; i++) quad(CITY.route[i][0], CITY.route[i][1], CITY.route[i + 1][0], CITY.route[i + 1][1], 0.3, 0.07, 0x2f7fc0);
-    addMesh(P, C, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), true);
+    // Graniglia dell'asfalto in coordinate mondo. Le strisce dipinte
+    // condividono la stessa trama della superficie sottostante.
+    const grain=tex(512,512,g=>{
+      const pixels=g.createImageData(512,512);
+      for(let i=0;i<512*512;i++){
+        const c=185+70*hash(i,173);
+        pixels.data.set([c,c,c,255],i*4);
+      }
+      g.putImageData(pixels,0,0);
+    });
+    const uv=new Float32Array(P.length*2/3);
+    for(let i=0,j=0;i<P.length;i+=3){uv[j++]=P[i]/5;uv[j++]=P[i+2]/5}
+    addMesh(P, C, uv, new THREE.MeshStandardMaterial({ color:new THREE.Color(1.33,1.33,1.33),map:grain,vertexColors:true,roughness:1 }),true);
   }
   const CELL = 30, bGrid = new Map(), rGrid = new Map(), cGrid = new Map(), rAll = new Map();
   const key = (cx, cy) => cx * 4096 + cy;
@@ -82,8 +95,9 @@ export function buildCity(scene, CITY) {
   function inst(geo, mat, list, colors) { const im = new THREE.InstancedMesh(geo, mat, list.length), d = new THREE.Object3D();
     list.forEach((o, i) => { d.position.set(o[0], o[1], o[2]); d.rotation.set(0, o[3] || 0, 0); d.scale.set(o[4] || 1, o[5] || o[4] || 1, o[4] || 1); d.updateMatrix(); im.setMatrixAt(i, d.matrix); if (colors) im.setColorAt(i, col.setHex(colors[i])); });
     scene.add(im); return im; }
+  let updateTrees;
   { // alberi, lampioni, auto parcheggiate
-    const T = CITY.trees.filter((t) => !inBuilding(t[0], t[1])), tr = [], cr = [], tGrid = new Map();
+    const T = CITY.trees.filter((t) => !inBuilding(t[0], t[1])), tGrid = new Map();
     for (const t of T) put(tGrid, t[0], t[1], t[0], t[1], t);
     const treeNear = (x, y) => { for (let cx = -1; cx <= 1; cx++) for (let cy = -1; cy <= 1; cy++) { const l = tGrid.get(key(Math.floor(x / CELL) + cx, Math.floor(y / CELL) + cy)); if (l) for (const t of l) if (Math.hypot(t[0] - x, t[1] - y) < 7) return true; } return false; };
     // viali alberati: dove la mappa non segna alberi li pianto ai due lati delle vie principali
@@ -91,9 +105,13 @@ export function buildCity(scene, CITY) {
       for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
         for (let d = (14 - acc % 14) % 14; d < l; d += 14) for (const sd of [1, -1]) { const o = sd * (r.w / 2 + 2.3), x = a[0] + ux * d - uy * o, y = a[1] + uy * d + ux * o;
           if (!inBuilding(x, y) && !treeNear(x, y) && streetClear(x, y, r)) { const t = [x, y]; T.push(t); put(tGrid, x, y, x, y, t); } } acc += l; } });
-    T.forEach((t, i) => { const k = 0.8 + 0.6 * hash(i, 11); tr.push([t[0], 1.3 * k, -t[1], 0, k]); cr.push([t[0], 3.5 * k, -t[1], hash(i, 2) * 6, k]); });
-    inst(new THREE.CylinderGeometry(0.14, 0.2, 2.6, 5, 1, true), new THREE.MeshStandardMaterial({ color: 0x6b4a33, roughness: 1 }), tr);
-    inst(new THREE.DodecahedronGeometry(1.8, 0), new THREE.MeshStandardMaterial({ color: 0x4f8a4a, roughness: 1, flatShading: true }), cr);
+    const mobile=matchMedia('(pointer:coarse)').matches;
+    const radius=mobile?92:136;
+    scene.fog.near=radius*.21;
+    scene.fog.far=radius-10;
+    updateTrees=addTrees(scene,T.map(([x,y],i)=>({
+      x,y:0,z:-y,kind:hash(i,8)<.14?'cypress':'oak',size:4.7+hash(i,11)*2.7
+    })),true,radius);
     // niente auto sopra la pista, le ciclabili o i passaggi pedonali
     const keep = new Map(), keepSeg = (p) => { for (let i = 0; i + 1 < p.length; i++) put(keep, Math.min(p[i][0], p[i + 1][0]) - 4, Math.min(p[i][1], p[i + 1][1]) - 4, Math.max(p[i][0], p[i + 1][0]) + 4, Math.max(p[i][1], p[i + 1][1]) + 4, [p[i], p[i + 1]]); };
     keepSeg(CITY.route); for (const r of CITY.roads) if (FOOT[r.t]) keepSeg(r.p);
@@ -158,5 +176,5 @@ export function buildCity(scene, CITY) {
     if (marks) marks(ctx, (x, y) => [S / 2 + (x - px) * MS * k, S / 2 - (y - py) * MS * k]);
     ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(heading); ctx.fillStyle = '#8a4a2b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 10); ctx.lineTo(0, 5); ctx.lineTo(-9, 10); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
   }
-  return { blocked, inBuilding, streetAt, placeAt, segDist, drawMap, box: CITY.box };
+  return { updateTrees, blocked, inBuilding, streetAt, placeAt, segDist, drawMap, box: CITY.box };
 }

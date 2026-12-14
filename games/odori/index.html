@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Joker · Caccia agli odori</title>
-<link rel="stylesheet" href="../../shared/ui.css">
+<link rel="stylesheet" href="../../shared/ui.css?v=11">
 <style>
   #count { left:12px; top:max(12px,env(safe-area-inset-top)); }
   #count span { margin-left:10px; font-weight:600; color:var(--ink2); }
@@ -32,16 +32,18 @@
 <div class="pill" id="count">Odori<b id="cv">0/5</b><span id="tv">0:00</span></div>
 <div id="nose" aria-hidden="true"><div id="ntrack"><div id="nmark"></div></div><div id="nlab">Naso: freddo</div></div>
 <canvas id="map" width="264" height="264" aria-label="Mappa del quartiere"></canvas>
-<button id="sniff"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z" fill="#fff"/></svg><span id="sv">Annusa (spazio)</span></button>
+<button id="sniff"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z" fill="#fff"/></svg><span id="sv">Annusa</span></button>
 <div class="pill" id="street">Caserta</div>
 <div id="osm">© OpenStreetMap contributors</div>
 <div id="msg" role="status" aria-live="polite"></div>
 <div id="stick"><div id="knob"></div></div>
 
-<div class="over" id="start"><div class="card">
+<div class="over" id="start"><div class="card rules">
+  <div class="gameName">Caserta · 5 minuti</div>
   <h1>Caccia agli odori</h1>
-  <p>Nel quartiere ci sono 5 odori nascosti, uno alla volta. Il <strong>naso</strong> in alto dice se sei freddo o caldo; da vicino vedi le scie d'odore. Premi <strong>Annusa</strong>: Joker si ferma, fiuta e la freccia indica la strada per qualche secondo.</p>
-  <p>Hai al massimo <strong>5 minuti</strong>. <strong>Telefono:</strong> trascina il dito. <strong>PC:</strong> frecce o WASD, spazio per annusare.</p>
+  <p>Segui il naso di Joker per trovare 5 oggetti. Se perdi la traccia, annusa per far comparire la freccia.</p>
+  <div class="instruction"><span>Muoviti</span><b class="keyboard">Frecce o WASD</b><b class="finger">Trascina il dito</b></div>
+  <div class="instruction"><span>Annusa</span><b class="keyboard">Spazio</b><b class="finger">Tocca «Annusa»</b></div>
   <div class="medals" id="targets"></div>
   <div class="acts"><button class="go" id="go">Cerca</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
@@ -52,22 +54,23 @@
   <p id="best"></p>
   <div class="acts"><button class="go" id="again">Cerca ancora</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
-<div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
+<div id="err">Non riesco ad avviare il gioco. Prova a ricaricare la pagina. <a class="menu" href="../../">Tutti i giochi</a></div>
 
 <script type="module">
+import {chime} from "../../shared/sound.js";
 import * as THREE from '../../shared/three.module.min.js';
 import { prop } from '../../shared/props.js';
-import { createJoker } from '../../shared/dog.js';
-import { createStage, lowEnd } from '../../shared/stage.js';
-import { createControls } from '../../shared/controls.js';
+import { createJoker } from '../../shared/dog.js?v=11';
+import { createStage, lowEnd } from '../../shared/stage.js?v=11';
+import { createControls,bindTouch } from '../../shared/controls.js?v=11';
 import { createWalker } from '../../shared/walker.js';
-import { buildCity } from '../../shared/city3d.js';
+import { buildCity } from '../../shared/city3d.js?v=11';
 import CITY from '../../shared/city.js';
 import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [90, 420], far: 600, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
-const walk = createWalker(camera, { maxV: 7, dist: 4.2, height: 2.3, look: 0.5 });
+const walk = createWalker(camera, { maxV: 7, dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
 const button = $('go'), caption = button.textContent;
@@ -206,7 +209,7 @@ function finish(late) {
 }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
 const doSniff = () => { if (playing && cool <= 0 && sniff <= 0) wantSniff = true; };
-sb.addEventListener('click', doSniff); addEventListener('keydown', (e) => { if (playing && e.code === 'Space' && !e.repeat && !e.target.closest('#pauseGame')) { e.preventDefault(); doSniff(); } });
+bindTouch(sb,doSniff); addEventListener('keydown', (e) => { if (playing && e.code === 'Space' && !e.repeat && !e.target.closest('#pauseGame')) { e.preventDefault(); doSniff(); } });
 
 function step(dt, draw = true) {
   if(session.paused)return;
@@ -226,7 +229,7 @@ function step(dt, draw = true) {
     time += dt;
     if (time >= LIMIT) { time = LIMIT; finish(true); }
     else if (Math.hypot(src.x - px, src.y - py) < FIND) {
-      got++; cv.textContent = got + '/' + N; panT = 1.5; say(ODORI[scent]);
+      got++; chime(); cv.textContent = got + '/' + N; panT = 1.5; say(ODORI[scent]);
       if (got === N) finish(false); else { setSource(got); hintT = 0; cool = 0; }
     }
   }
@@ -249,14 +252,15 @@ function step(dt, draw = true) {
     nlab.textContent = 'Naso: ' + (heat > 0.9 ? 'caldissimo!' : heat > 0.7 ? 'caldo' : heat > 0.45 ? 'tiepido' : heat > 0.2 ? 'fresco' : 'freddo');
     const showArrow = hintT > 0 && playing; arrow.style.visibility = showArrow ? 'visible' : 'hidden';
     if (showArrow) arrow.style.transform = `rotate(${walk.camYaw - hint(px, py)}rad)`;
-    sb.disabled = !playing || cool > 0; sv.textContent = sniff > 0 ? 'Joker annusa…' : hintT > 0 ? 'Di qua!' : cool > 0 ? 'Naso stanco ' + Math.ceil(cool) + ' s' : 'Annusa (spazio)';
+    sb.disabled = !playing || cool > 0; sv.textContent = sniff > 0 ? 'Joker annusa…' : hintT > 0 ? 'Di qua!' : cool > 0 ? 'Naso stanco ' + Math.ceil(cool) + ' s' : 'Annusa';
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) msg.classList.remove('on'); }
     city.drawMap(mctx, px, py, h, (g, toMap) => { const [a, b] = toMap(OX, OY), [e, f] = toMap(OX + GW * CELL, OY + GW * CELL); g.strokeStyle = 'rgba(201,79,79,.7)'; g.lineWidth = 3; g.strokeRect(a, f, e - a, b - f); });
+    city.updateTrees(performance.now()/1000,camera);
     renderer.render(scene, camera);
   }
 }
 pickSources(); setSource(0); walk.face(startH);
-import { runGame } from '../../shared/session.js';
+import { runGame } from '../../shared/session.js?v=11';
 const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Caccia agli odori'});
 window.__g = { step, inp: ctl.inp, start, blocked: city.blocked, cell: (x, y) => { const c = cellOf(x, y); return c < 0 ? null : [walkable[c], field[c]]; }, tp: (x, y) => { px = x; py = y; }, sniff: doSniff, hint: () => hint(px, py), src: () => src && { x: src.x, y: src.y },
   st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, got, time, playing, sniffs, hintT, cool, street: street.textContent }) };

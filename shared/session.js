@@ -1,3 +1,5 @@
+import {settings} from './settings.js';
+import {chime} from './sound.js';
 // Un solo ciclo per animazione e logica. Durante la pausa non scorre il tempo
 // di gioco, nemmeno se la pagina resta in background a lungo.
 export function runGame({step, controls, active, restart, title, onPause}) {
@@ -14,6 +16,7 @@ export function runGame({step, controls, active, restart, title, onPause}) {
   dialog.innerHTML=`<div class="gameName"></div><h2 id="pauseLabel">In pausa</h2>
     <button class="go" autofocus>Riprendi</button>
     <button class="menu">Ricomincia</button>
+    <button class="menu" id="options">Impostazioni</button>
     <a class="menu" href="../../">Tutti i giochi</a>`;
   dialog.querySelector('.gameName').textContent=title;
   document.body.append(button,dialog);
@@ -33,10 +36,15 @@ export function runGame({step, controls, active, restart, title, onPause}) {
   }
   document.querySelector('#c').tabIndex=-1;
   button.onclick=pause;
+  dialog.querySelector('#options').onclick=settings;
+  document.addEventListener('click',e=>{
+    if(e.target.closest('.go,.menu,#pauseGame,#go,#options'))chime();
+  });
   dialog.querySelector('.go').onclick=()=>resume();
   dialog.querySelector('button.menu').onclick=()=>resume(true);
   dialog.addEventListener('cancel',e=>{ e.preventDefault();resume() });
   addEventListener('keydown',e=>{
+    if(document.querySelector('#settings[open]')){e.stopImmediatePropagation();return}
     if((e.code==='KeyP'||e.key==='Escape')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&active()){
       e.stopImmediatePropagation();e.preventDefault();
       if(!e.repeat)paused?resume():pause();
@@ -46,9 +54,9 @@ export function runGame({step, controls, active, restart, title, onPause}) {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   addEventListener('pagehide',pause);
   function frame(now){
-    const dt=Math.max(0,Math.min(.05,(now-last)/1000));
+    const elapsed=Math.max(0,(now-last)/1000);
     last=now;
-    if(!paused&&!document.hidden)step(dt);
+    if(!paused&&!document.hidden)step(Math.min(.05,elapsed),true,elapsed,now);
     sync();
     requestAnimationFrame(frame);
   }

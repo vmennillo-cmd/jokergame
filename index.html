@@ -1,33 +1,30 @@
 <!doctype html>
 <html lang="it">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/home.css">
-<title>Giochi di Joker · Caserta</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#103d34">
+  <meta name="description" content="Parti con Joker. Esplora il lago, riporta la pallina o segui le tracce per le vie di Caserta.">
+  <title>Le avventure di Joker</title>
+  <link rel="icon" href="assets/zampa.svg">
+  <link rel="stylesheet" href="shared/home.css?v=11">
+  <link rel="preload" href="assets/lago.webp" as="image">
 </head>
 <body>
-<header>
-  <h1><svg viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="14" fill="#125849"/><g transform="rotate(-16 21 21)" fill="#ffda75"><ellipse cx="9.5" cy="18" rx="3" ry="4"/><ellipse cx="16.5" cy="12.3" rx="3.3" ry="4.3"/><ellipse cx="25" cy="12.5" rx="3.3" ry="4.4"/><ellipse cx="32.3" cy="18" rx="3" ry="4"/><path d="M12 26q9-15 18 0c4 7-3 9-9 6-7 3-13 0-9-6Z"/></g></svg>Giochi di Joker</h1>
-  <nav><a href="oggetti.html">Oggetti 3D</a><a href="joker.html" class="outline"><svg viewBox="0 0 24 24" class="line" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>Joker in 3D</a></nav>
-</header>
-<main>
-  <section class="scene" aria-label="Joker nel parco">
-    <canvas id="dog" aria-label="Joker in 3D, trascina per ruotarlo"></canvas>
-    <div class="location"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.65"/></svg>Caserta</div>
-    <p id="load" role="status">Carico Joker…</p>
-    <div id="models" role="group" aria-label="Modello da usare nei giochi">
-      <button value="tripo" aria-pressed="true">Joker 4</button>
-      <button value="classico" aria-pressed="false">Classico</button>
-    </div>
-  </section>
-  <section class="activities">
-    <h2>Scegli un gioco</h2>
-    <ul id="list"></ul>
-    <noscript>Per avviare i giochi, abilita JavaScript nel browser.</noscript>
-  </section>
-</main>
-<footer><span>Mappe © OpenStreetMap contributors</span><a href="modello/">Regola il modello classico</a></footer>
-<script type="module" src="shared/home.js"></script>
-</body></html>
+  <div class="scene"></div>
+  <div class="tools">
+    <button id="audio" aria-label="Suoni di gioco" aria-pressed="true" title="Suoni di gioco">
+      <svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path class="on" d="M16 9q2 3 0 6M19 5q6 7 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+    </button>
+    <button id="gear" aria-label="Impostazioni" title="Impostazioni">
+      <svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.8 2.1 1.3 2.8-.8 2 3.5-2.1 2v2.4l2.1 2-2 3.5-2.8-.8-2.1 1.3L14 22h-4l-.7-2.8-2.1-1.3-2.8.8-2-3.5 2.1-2v-2.4l-2.1-2 2-3.5 2.8.8 2.1-1.3Z"/><circle cx="12" cy="12" r="3.3"/></svg>
+    </button>
+  </div>
+  <main>
+    <h1><span>Le avventure di</span>Joker<img src="assets/zampa.svg" alt=""></h1>
+    <nav aria-label="Scegli un gioco"><ul id="list"></ul></nav>
+    <noscript>Attiva JavaScript per giocare con Joker.</noscript>
+  </main>
+  <script type="module" src="shared/home.js?v=11"></script>
+</body>
+</html>

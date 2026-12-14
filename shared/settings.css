@@ -1,0 +1,21 @@
+@font-face{font-family:Fredoka;src:url(../assets/fonts/fredoka.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Nunito;src:url(../assets/fonts/nunito.ttf);font-weight:800;font-display:swap}
+#settings{box-sizing:border-box;color:#153e35;font:800 16px Nunito,sans-serif;background:#fffbeb;border:3px solid white;padding:20px 24px;width:min(410px,94vw);max-height:92dvh;border-radius:28px;box-shadow:0 6px 0 #d9cba6,0 20px 50px #06281f60;overscroll-behavior:contain}
+#settings::backdrop{background:#08282399;backdrop-filter:blur(6px)}
+#settings :is(header,label,footer){display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+#settings h2{margin:0;font:700 29px Fredoka,sans-serif;letter-spacing:-.02em}
+#settings fieldset{border:0;border-top:1px solid #d5dac5;padding:6px 0;margin:20px 0;min-width:0}
+#settings legend{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#537269;padding:0 10px 0 0}
+#settings :is(select,button){border:0;border-radius:16px;background:#e6eedc;font:inherit;color:inherit;padding:9px 13px;cursor:pointer;min-height:42px}
+#settings header button{font:26px/1 sans-serif;width:42px;border-radius:50%}
+#settings footer button:last-child{background:#ffd450;box-shadow:0 4px #e3a133;width:55%}
+#settings input{margin:0;cursor:pointer;accent-color:#147157;touch-action:pan-y}
+#settings input[type=checkbox]{appearance:none;width:46px;height:26px;border-radius:20px;background:#a0afa2;padding:3px;flex-shrink:0}
+#settings input[type=checkbox]:checked{background:#19785d}
+#settings input[type=checkbox]::before{display:block;content:'';border-radius:50%;background:white;width:20px;height:20px;box-shadow:0 1px 3px #0002}
+#settings input:checked::before{transform:translateX(20px)}
+#settings label span{display:flex;align-items:center}
+#settings input[type=range]{width:min(27vw,124px);height:34px}
+#settings output{width:53px;text-align:right;font-size:14px}
+#settings :focus-visible{outline:3px solid #379478;outline-offset:3px}
+@media(max-width:370px){#settings{padding:14px;font-size:14px}}

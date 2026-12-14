@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="icon" href="data:,">
   <title>Lago delle Ginestre · Passeggiata con Joker</title>
-  <link rel="stylesheet" href="../../shared/ui.css">
-  <link rel="stylesheet" href="walk.css">
+  <link rel="stylesheet" href="../../shared/ui.css?v=11">
+  <link rel="stylesheet" href="walk.css?v=11">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -19,12 +19,14 @@
     <symbol id="shoe" viewBox="0 0 24 24"><path d="m2 12 4-7 6 5 3-2 4 5 3 1v4H3v-4h5m8-3-2 2m4 0-2 2M2 21h20"/></symbol>
     <symbol id="drop" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0c0-4-5-8-7-12zM9 14q0 2 2 3"/></symbol>
     <symbol id="bag" viewBox="0 0 24 24"><path d="m9 8-2-5 5 2 5-2-2 5m-6 0h6M9 8C8 10 3 14 4 18q1 3 8 3t8-3c1-4-4-8-5-10M8 17l1-2"/></symbol>
+    <symbol id="jump" viewBox="0 0 24 24"><path d="M2 19Q10-8 22 17m-6-2 6 3 1-7M6 21h11"/></symbol>
+    <symbol id="bark" viewBox="0 0 24 24"><path d="M3 19V9l3-6 3 5h4l2 5h-5l3 5H8l-1 3M18 8q3 3 0 6m3-9q5 6 0 12"/><circle cx="10" cy="10" r=".5"/></symbol>
     <symbol id="nose" viewBox="0 0 24 24"><path d="M4 9q0-5 8-5t8 5q0 3-8 9Q4 12 4 9ZM7 9l1 1m9-1-1 1m-4 8v3m-6-5-4 2m16-2 4 2"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
     <symbol id="photoIcon" viewBox="0 0 24 24"><path d="M2 8q0-1 1-1h4l2-3h6l2 3h4q1 0 1 1v11H2z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   </defs>
 </svg>
-<canvas id="c" aria-label="Passeggiata tridimensionale con Joker"></canvas>
+<canvas id="c" aria-label="Passeggiata con Joker"></canvas>
 <section id="intro">
   <header>
     <a href="../../"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg>Giochi</a>
@@ -44,18 +46,20 @@
       <span><strong id="location">Il pontile</strong><small id="metres">0 m</small></span></button>
   </div>
   <div class="tools">
-    <button id="sound" class="round" aria-label="Suoni della natura" aria-pressed="false" title="Suoni della natura"><svg><use href="#silent"/></svg></button>
+    <button id="sound" class="round" aria-label="Audio del gioco" aria-pressed="false" title="Audio del gioco"><svg><use href="#silent"/></svg></button>
     <button id="photo" class="round" aria-label="Nascondi i comandi (H)" title="Nascondi i comandi (H)"><svg><use href="#photoIcon"/></svg></button>
     <button id="center" class="round" aria-label="Dietro Joker (C)" title="Dietro Joker (C)"><svg><use href="#compass"/></svg></button>
   </div>
   <div id="guide">
-    <span class="desktop">WASD o frecce per muoverti · Trascina per guardarti intorno · Rotella per lo zoom</span>
+    <span class="desktop">WASD o frecce · Trascina per guardarti intorno · Spazio per saltare · B per abbaiare</span>
     <span class="touch">Muoviti a sinistra · Ruota la vista a destra</span>
   </div>
   <div id="pad" aria-hidden="true"><div></div></div>
   <div id="actions">
     <button data-clip="Pipì" title="Pipì (1)" aria-pressed="false"><svg><use href="#drop"/></svg>Pipì</button>
     <button data-clip="Cacca" title="Cacca (2)" aria-pressed="false"><svg><use href="#bag"/></svg>Cacca</button>
+    <button data-clip="Abbaia" title="Abbaia (B)" aria-pressed="false"><svg><use href="#bark"/></svg>Abbaia</button>
+    <button data-clip="Salta" title="Salta (Spazio)" aria-pressed="false"><svg><use href="#jump"/></svg>Salta</button>
     <button id="sniff" title="Fiuta (F)"><svg><use href="#nose"/></svg>Fiuta</button>
     <button id="run" title="Corri (Maiusc)" aria-pressed="false"><svg><use href="#shoe"/></svg>Corri</button>
   </div>
@@ -71,6 +75,6 @@
   <p class="desktop">Maiusc per correre · C per seguire Joker · H per nascondere i comandi</p>
   <p class="touch">Muovi Joker a sinistra, ruota la vista a destra. Pizzica per lo zoom.</p>
 </dialog>
-<div id="err"><div>Non riesco ad aprire il lago in 3D.<br>Verifica che WebGL 2 sia attivo e ricarica.<p><a class="menu" href="../../">Tutti i giochi</a></p></div></div>
-<script type="module" src="walk.js"></script>
+<div id="err"><div>Non riesco ad aprire il lago. Prova a ricaricare la pagina.<p><a class="menu" href="../../">Tutti i giochi</a></p></div></div>
+<script type="module" src="walk.js?v=11"></script>
 </body></html>

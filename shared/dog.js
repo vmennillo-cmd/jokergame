@@ -1,10 +1,9 @@
 import * as T from './three.module.min.js';
 import { GLTFLoader } from './GLTFLoader.js';
-import { createJoker as classic } from './joker.js';
+import { createJoker as classic } from './joker.js?v=11';
 
 export function choice() {
   let m = new URLSearchParams(location.search).get('modello');
-  try { m ||= localStorage.getItem('joker.modello'); } catch {}
   return m === 'classico' ? 'classico' : 'tripo';
 }
 export function remember(model) {
@@ -15,11 +14,18 @@ export async function createJoker(opts = {}) {
   const model = opts.model || choice();
   if (model === 'classico') return classic(opts);
   try {
-    const {scene:group, animations} = await new GLTFLoader().loadAsync(new URL(model==='v3'?'../assets/joker-v3.glb':'../assets/joker.glb', import.meta.url).href);
+    const asset=new URL(model==='v3'?'../assets/joker-v3.glb':'../assets/joker.glb?v=11',import.meta.url);
+    const go=document.querySelector('#go:disabled');
+    const {scene:group, animations}=await new GLTFLoader().loadAsync(asset.href,e=>{
+      if(!go||!e.total)return;
+      const label=go.querySelector('span')||go;
+      const percent=Math.min(100,Math.floor(100*e.loaded/e.total));
+      label.textContent=percent===100?'Preparo il gioco…':'Carico Joker · '+percent+'%';
+    });
     const mouth = group.getObjectByName('Presa'), head = group.getObjectByName('Testa');
     const mixer = new T.AnimationMixer(group);
     const actions = Object.fromEntries(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
-    if (!mouth || !head || !['Fermo','Passo','Corsa','Fiuto'].every(k => actions[k])) throw Error('Rig incompleto');
+    if (!mouth || !head || !['Fermo','Passo','Corsa','Fiuto',...(model==='v3'?[]:['Pipì','Cacca','Salta','Abbaia'])].every(k => actions[k])) throw Error('Rig incompleto');
     group.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = o.name !== 'Ciuffi';

@@ -259,7 +259,7 @@ function tree(kind,variant,compact){
   return [geometry(wood),geometry(green)];
 }
 
-export function addTrees(scene,placements,compact=false){
+export function addTrees(scene,placements,compact=false,radius=0){
   if(!placements.length)return ()=>{};
   const trunk=new T.MeshLambertMaterial({map:bark(),vertexColors:true});
   const crown=new T.MeshLambertMaterial({map:foliage(),vertexColors:true,side:T.DoubleSide,alphaTest:.32});
@@ -290,15 +290,49 @@ export function addTrees(scene,placements,compact=false){
     const warmth=rand(),lum=.84+rand()*.33;
     sets.get(key).members.push({m,tint:new T.Color().setRGB(lum*(.92+warmth*.23),lum,lum*(.94+.16*rand()))});
   }
+  const batches=[];
   for(const {kind,variant,members} of sets.values()){
     const pair=tree(kind,variant,compact);
+    const meshes=[];
     for(let i=0;i<2;i++){
       const mesh=new T.InstancedMesh(pair[i],i?crown:trunk,members.length);
       mesh.name='Alberi • '+kind+(i?' • foglie':' • fusti');
       mesh.receiveShadow=!i;mesh.castShadow=true;
-      members.forEach(({m,tint},index)=>{mesh.setMatrixAt(index,m);if(i)mesh.setColorAt(index,tint)});
+      if(radius){
+        mesh.count=0;
+        mesh.frustumCulled=false;
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+        meshes.push(mesh);
+      }else members.forEach(({m,tint},index)=>{mesh.setMatrixAt(index,m);if(i)mesh.setColorAt(index,tint)});
       scene.add(mesh);
     }
+    if(radius)batches.push({meshes,members});
   }
-  return seconds=>{time.value=seconds};
+  // In città il percorso è lungo chilometri. Invia alla GPU solo
+  // gli alberi visibili a distanza di gioco e aggiorna per settori.
+  let lastX=Infinity,lastZ=Infinity;
+  return (seconds,camera)=>{
+    time.value=seconds;
+    if(!radius)return;
+    const {x,z}=camera.position;
+    if((x-lastX)**2+(z-lastZ)**2<36)return;
+    lastX=x;lastZ=z;
+    for(const {meshes,members} of batches){
+      let count=0;
+      for(const {m,tint} of members){
+        if((x-m.elements[12])**2+(z-m.elements[14])**2>radius**2)continue;
+        meshes[0].setMatrixAt(count,m);
+        meshes[1].setMatrixAt(count,m);
+        meshes[1].setColorAt(count,tint);
+        count++;
+      }
+      for(const mesh of meshes){
+        mesh.count=count;
+        mesh.instanceMatrix.clearUpdateRanges();
+        if(count)mesh.instanceMatrix.addUpdateRange(0,count*16);
+        mesh.instanceMatrix.needsUpdate=true;
+        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      }
+    }
+  };
 }

@@ -1,11 +1,12 @@
+import {chime} from '../../shared/sound.js';
 import * as T from '../../shared/three.module.min.js';
 import {prop} from '../../shared/props.js';
-import {createJoker} from '../../shared/dog.js';
-import {createStage, lowEnd} from '../../shared/stage.js';
-import {createControls} from '../../shared/controls.js';
+import {createJoker} from '../../shared/dog.js?v=11';
+import {createStage, lowEnd} from '../../shared/stage.js?v=11';
+import {createControls} from '../../shared/controls.js?v=11';
 import {createWalker} from '../../shared/walker.js';
 import {getBest,setBest} from '../../shared/medals.js';
-import {runGame} from '../../shared/session.js';
+import {runGame} from '../../shared/session.js?v=11';
 import {park} from '../../shared/park.js';
 
 const $=id=>document.getElementById(id);
@@ -86,7 +87,7 @@ function physics(dt){
   if(phase==='carry'){
     if(Math.hypot(pos.x,pos.z)<HOME_R){
       delivered++;if(bonus)doubles++;
-      score+=bonus?2:1;
+      score+=bonus?2:1;chime();
       say(bonus?'Presa doppia!  +2':'Bravo Joker!  +1');
       phase='wait';wait=.76;ball.visible=false;
     }

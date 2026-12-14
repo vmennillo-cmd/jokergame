@@ -1,3 +1,4 @@
+import {resolution} from './settings.js';
 // Scena comune a tutti i giochi: renderer, cielo, nebbia, luci, sole con ombra che segue Joker, camera che si adatta allo schermo.
 import * as THREE from './three.module.min.js';
 
@@ -8,7 +9,11 @@ export function createStage(canvas, { fog = [30, 70], far = 120, groundLight = 0
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
   catch (e) { const err = document.getElementById('err'); if (err) err.style.display = 'grid'; throw e; }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  function applyQuality(){
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2)*resolution(lowEnd?.81:1));
+  }
+  applyQuality();
+  addEventListener('preferences',applyQuality);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xbfe0ee); scene.fog = new THREE.Fog(0xbfe0ee, fog[0], fog[1]);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, far);

@@ -1,6 +1,7 @@
+import {resolution} from '../../shared/settings.js';
 import * as T from '../../shared/three.module.min.js';
-import {createJoker,choice} from '../../shared/dog.js';
-import {floorY,makeTerrain,clamp} from './terrain.js';
+import {createJoker,choice} from '../../shared/dog.js?v=11';
+import {floorY,makeTerrain,clamp} from './terrain.js?v=11';
 import {createScenery} from './scenery.js';
 import {addLake} from './lake.js';
 
@@ -36,12 +37,12 @@ export async function makeWorld(canvas){
   let quality=1;
   function size(){
     const w=innerWidth,h=innerHeight;
-    renderer.setPixelRatio(quality*Math.min(compact?1.4:1.75,devicePixelRatio,Math.sqrt((compact?1.13e6:2.1e6)/w/h)));
+    renderer.setPixelRatio(resolution(quality)*Math.min(compact?1.4:1.75,devicePixelRatio,Math.sqrt((compact?1.13e6:2.1e6)/w/h)));
     renderer.setSize(w,h,false);camera.aspect=w/h;
     camera.fov=camera.aspect<.82?65:camera.aspect>2?50:54;
     camera.updateProjectionMatrix();
   }
-  size();addEventListener('resize',size);
+  size();addEventListener('resize',size);addEventListener('preferences',size);
   let tx=Infinity,tz=Infinity;
   function place(dt,state){
     const {x,z,heading,speed}=state;
@@ -51,6 +52,10 @@ export async function makeWorld(canvas){
     const pitch=clamp(Math.atan2(floorY(x-fx,z-fz)-floorY(x+fx,z+fz),.46),-.42,.42);
     const tilt=clamp(Math.atan2(floorY(x+fz,z-fx)-floorY(x-fz,z+fx),.46),-.32,.32);
     footprint.rotation.set(pitch,heading,tilt,'YXZ');
+    const t=state.clipTime;
+    const jump=state.clip==='Salta'?Math.max(0,(t-.2)*(.7-t))*16:0;
+    shadow.material.opacity=1-.6*jump;
+    shadow.scale.setScalar(1+.25*jump);
     dog.update(dt,{clip:state.clip,clipTime:state.clipTime,speed,pant:true,calm:state.sniff>0,turn:state.turn});
     if(Math.hypot(tx-x,tz-z)>8){
       tx=x;tz=z;sun.target.position.set(x,h,z);sun.position.set(x-47,h+52,z+20);

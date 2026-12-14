@@ -1,3 +1,4 @@
+import {volume} from '../../shared/settings.js';
 // Paesaggio sonoro locale. Il contesto nasce solo dal pulsante dell'audio.
 export function createAmbience() {
   let ctx, master, wind, shore, swell, spray, enabled=false, paused=false, suspendTimer;
@@ -67,17 +68,18 @@ export function createAmbience() {
     if(!ctx)return;
     clearTimeout(suspendTimer);
     const live=enabled&&!paused;
-    master.gain.setTargetAtTime(live ? .82 : 0,ctx.currentTime,live ? .17 : .018);
+    master.gain.setTargetAtTime(live ? volume()*.82 : 0,ctx.currentTime,live ? .17 : .018);
     if(live)return ctx.resume();
     // Il breve rilascio evita uno scatto. Poi l'audio non usa più la CPU.
     suspendTimer=setTimeout(()=>ctx.suspend().catch(()=>{}),130);
   }
 
   return {
-    async toggle() {
+    async set(value) {
+      if(!value&&!ctx)return false;
       try {
         if(!ctx)init();
-        enabled=!enabled;
+        enabled=value;
         await sync();
       } catch {
         enabled=false;

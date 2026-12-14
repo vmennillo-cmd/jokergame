@@ -1,12 +1,13 @@
 import {MEDAL,getBest,medalFor} from './medals.js';
-import {choice,remember} from './dog.js';
+import {settings,change,prefs,volume} from './settings.js';
+import {chime} from './sound.js';
 
 const games=[
-  ['riporto','Riporto','Prendi la pallina e torna alla coperta','1:30','#fff0ad'],
-  ['passeggiata','Passeggiata','Esplora il Lago delle Ginestre','Libera','#d5eddf'],
-  ['raccolta','Raccolta','Trova i 12 ossi della pista ciclabile','5:00','#ffebc6'],
-  ['corsa','Corsa','Supera 5 porte e schiva gli ostacoli','5:00','#ffddd0'],
-  ['odori','Caccia agli odori','Fiuta le tracce di 5 oggetti nascosti','5:00','#e1e6fe'],
+  ['passeggiata','Passeggiata','Esplora il Lago delle Ginestre','∞','#d5eddf'],
+  ['riporto','Riporto','Riporta la pallina alla coperta','1:30','#fff0ad'],
+  ['raccolta','Raccolta','Trova i 12 ossi sulla pista','5:00','#ffebc6'],
+  ['corsa','Corsa','Schiva gli ostacoli e passa le 5 porte','5:00','#ffddd0'],
+  ['odori','Caccia agli odori','Segui le tracce e trova 5 oggetti','5:00','#e1e6fe'],
 ];
 const icons={
   riporto:`<ellipse cx="34" cy="51" rx="22" ry="4" fill="#844e1928"/><g transform="rotate(32 31 30)"><circle cx="31" cy="30" r="21.5" fill="#a2bc28"/><circle cx="29" cy="28" r="19.5" fill="#cfe039"/><path d="M17 14q20 16 0 32m28-32Q25 30 45 46" fill="none" stroke="#fffde1" stroke-width="3"/><circle cx="31" cy="30" r="21.5" fill="none" stroke="#495e29" stroke-width="2"/><ellipse cx="28" cy="16" rx="6" ry="2" fill="#eaff86"/></g>`,
@@ -23,75 +24,24 @@ function result(id,duration){
   const text=id==='riporto'?String(best):Math.floor(best/60)+':'+String(Math.floor(best%60)).padStart(2,'0');
   return '<span>'+badge+text+'</span><small>Record</small>';
 }
-const version=choice();
-remember(version);
-for(const button of document.querySelectorAll('#models button')){
-  button.setAttribute('aria-pressed',String(button.value===version));
-  button.onclick=()=>{
-    if(button.value===version)return;
-    remember(button.value);
-    location.replace('?modello='+button.value);
-  };
-}
 function menu(){
   document.getElementById('list').innerHTML=games.map(([id,name,desc,duration,color])=>
-    `<li><a class="game" href="games/${id}/?modello=${version}"><span class="ico" style="--tile:${color}"><svg viewBox="0 0 64 64" aria-hidden="true">${icons[id]}</svg></span>
+    `<li><a class="game" href="games/${id}/"><span class="ico" style="--tile:${color}"><svg viewBox="0 0 64 64" aria-hidden="true">${icons[id]}</svg></span>
     <span class="words"><span class="name">${name}</span><span class="desc">${desc}</span></span>
     <span class="meta">${result(id,duration)}</span><span class="play"><svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M4 1.8Q3 1 3 2.4v9.2q0 1.4 1 .6l7.2-4.3q1.6-.9 0-1.8z"/></svg></span></a></li>`
   ).join('');
 }
 menu();
 addEventListener('pageshow',e=>{if(e.persisted)menu()});
-async function preview(){
-  const T=await import('./three.module.min.js');
-  const {createJoker}=await import('./dog.js');
-  const {park}=await import('./park.js');
-  const {prop}=await import('./props.js');
-  const canvas=document.getElementById('dog');
-  const renderer=new T.WebGLRenderer({canvas,antialias:true});
-  renderer.setPixelRatio(Math.min(1.7,devicePixelRatio));
-  renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=T.PCFSoftShadowMap;
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.05,220);
-  const key=new T.DirectionalLight(0xffefd6,2.1);
-  key.position.set(1.8,3.8,-3.3);key.castShadow=true;
-  Object.assign(key.shadow.camera,{left:-1.6,right:1.6,top:1.6,bottom:-1.6,near:.1,far:12});
-  key.shadow.mapSize.set(1024,1024);key.shadow.normalBias=.002;
-  const rim=new T.DirectionalLight(0xffe6bc,1.3);
-  rim.position.set(-1,1,1);
-  scene.add(key,rim,new T.HemisphereLight(0xfafaff,0xf5dec6,1.55));
-  park(scene,true);
-  const dog=await createJoker({model:version,detail:.85});
-  scene.add(dog.group);
-  if(!dog.tripo)dog.group.scale.setScalar(.76);
-  let dirty=true,visible=true,ball;
-  prop('palla',m=>{ball=m;fit();m.castShadow=true;scene.add(m);dirty=true});
-  prop('coperta',m=>{m.receiveShadow=true;scene.add(m);dirty=true});
-  function fit(){
-    const w=canvas.clientWidth,h=canvas.clientHeight,r=w/h;
-    renderer.setSize(w,h,false);camera.aspect=r;camera.updateProjectionMatrix();
-    if(ball)ball.position.set(r>1?.316:.226,.053,r>1?-.112:-.174);
-    camera.position.set(0,.348,-Math.max(h<320?1.18:1.04,.982/r));
-    camera.lookAt(-.025,.226,0);dirty=true;
-  }
-  new ResizeObserver(fit).observe(canvas);fit();
-  new IntersectionObserver(([e])=>visible=e.isIntersecting).observe(canvas);
-  let yaw=.70,prev=null,now=0;
-  canvas.onpointerdown=e=>{prev=e.clientX;canvas.setPointerCapture(e.pointerId)};
-  canvas.onpointermove=e=>{if(prev!==null){yaw+=(e.clientX-prev)*.013;prev=e.clientX;dirty=true}};
-  canvas.onlostpointercapture=()=>prev=null;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  function frame(t){
-    if(visible && (dirty||(!reduced.matches&&t-now>=32))){
-      const dt=reduced.matches?0:Math.min(.066,(t-now)/1000);
-      dog.group.rotation.y=Math.PI+yaw;
-      dog.update(dt,{speed:0,pant:1});
-      renderer.render(scene,camera);dirty=false;now=t;
-      canvas.style.opacity='1';
-      document.getElementById('load').hidden=true;
-    }
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-}
-preview().catch(()=>{document.getElementById('load').textContent='Anteprima 3D non disponibile'});
+const audio=document.querySelector('#audio');
+const sync=()=>audio.setAttribute('aria-pressed',String(!!volume()));
+sync();
+addEventListener('preferences',sync);
+audio.onclick=()=>{change({sound:!volume(),volume:prefs.volume||75});chime()};
+document.querySelector('#gear').onclick=()=>{settings();chime()};
+addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')||!['ArrowUp','ArrowDown'].includes(e.key))return;
+  const items=[...document.querySelectorAll('.game')],i=items.indexOf(document.activeElement);
+  e.preventDefault();
+  items[i<0?0:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
+});

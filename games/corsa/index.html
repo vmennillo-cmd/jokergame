@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Joker · Corsa a Caserta</title>
-<link rel="stylesheet" href="../../shared/ui.css">
+<link rel="stylesheet" href="../../shared/ui.css?v=11">
 <style>
   #count { left:12px; top:max(12px,env(safe-area-inset-top)); }
   #count span { margin-left:10px; font-weight:600; color:var(--ink2); }
@@ -29,6 +29,10 @@
   #medal::before { width:18px; height:18px; vertical-align:-2px; }
   #detail { font-size:14px; }
   @media (max-width:520px) { #map { width:104px; height:104px; } #back { top:calc(max(12px,env(safe-area-inset-top)) + 112px); } #bar { width:calc(100vw - 148px); } #osm { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 96px); } }
+  #leap{position:fixed;right:max(15px,env(safe-area-inset-right));bottom:max(116px,env(safe-area-inset-bottom));background:#ffd450;color:#153e35;font:800 15px Nunito,sans-serif;box-shadow:0 4px #d69528;border:2px solid #fff3a7;border-radius:50%;width:73px;height:73px;cursor:pointer;touch-action:none}
+  #leap svg{display:block;width:27px;height:27px;margin:auto}
+  #leap:disabled{background:#e5efdc;border-color:#fff;box-shadow:0 4px #799788}
+  @media(orientation:landscape) and (max-height:520px){#leap{bottom:24px;right:20px}}
 </style>
 </head>
 <body>
@@ -36,6 +40,7 @@
 <div class="pill" id="count">Tempo<b id="tv">0:00</b><span id="pv">Porte 0/0</span></div>
 <div id="bar" aria-hidden="true"><div id="track"><div id="fill"></div></div><div id="km">0,0 / 3,7 km</div></div>
 <canvas id="map" width="264" height="264" aria-label="Mappa: la linea blu è la pista, i quadrati gialli sono le porte"></canvas>
+<button id="leap" hidden title="Salta (Spazio)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 19Q10-8 22 17m-6-2 6 3 1-7M6 21h11"/></svg>Salta</button>
 <button id="back">Torna alla pista</button>
 <div id="goal"><svg id="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 20 12 15 4 20Z" fill="#2d6f9e"/></svg><span id="gv">Prossima porta</span></div>
 <div class="pill" id="street">Caserta</div>
@@ -43,10 +48,12 @@
 <div id="msg" role="status" aria-live="polite"></div>
 <div id="stick"><div id="knob"></div></div>
 
-<div class="over" id="start"><div class="card">
-  <h1>Corsa a Caserta</h1>
-  <p>Mezza pista ciclabile: da piazza Garibaldi lungo via Verdi, via Renella e via Unità Italiana fino all'arrivo in piazza Andolfato. Hai al massimo <strong>5 minuti</strong>. Passa da tutte le porte: chi ne salta una prende <strong>30 secondi</strong> di penalità. Bici contromano, coni e piccioni fanno perdere tempo; le pozzanghere rallentano.</p>
-  <p>Il cronometro parte quando Joker si muove. <strong>Telefono:</strong> trascina il dito. <strong>PC:</strong> frecce o WASD.</p>
+<div class="over" id="start"><div class="card rules">
+  <div class="gameName">Caserta · 5 minuti</div>
+  <h1>Corsa</h1>
+  <p>Supera le 5 porte e raggiungi il traguardo. Ogni porta mancata costa 30 secondi. Evita bici e piccioni. Salta coni e pozzanghere.</p>
+  <div class="instruction"><span>Muoviti</span><b class="keyboard">Frecce o WASD</b><b class="finger">Trascina il dito</b></div>
+  <div class="instruction"><span>Salta</span><b class="keyboard">Spazio</b><b class="finger">Tocca «Salta»</b></div>
   <div class="medals" id="targets"></div>
   <div class="acts"><button class="go" id="go">Pronti</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
@@ -58,22 +65,23 @@
   <p id="best"></p>
   <div class="acts"><button class="go" id="again">Corri ancora</button><a class="menu" href="../../">Menu</a></div>
 </div></div>
-<div id="err">Il tuo browser non riesce ad avviare la grafica 3D (WebGL).</div>
+<div id="err">Non riesco ad avviare il gioco. Prova a ricaricare la pagina. <a class="menu" href="../../">Tutti i giochi</a></div>
 
 <script type="module">
+import {chime,landing} from "../../shared/sound.js";
 import * as THREE from '../../shared/three.module.min.js';
 import { prop } from '../../shared/props.js';
-import { createJoker } from '../../shared/dog.js';
-import { createStage, lowEnd } from '../../shared/stage.js';
-import { createControls } from '../../shared/controls.js';
+import { createJoker } from '../../shared/dog.js?v=11';
+import { createStage, lowEnd } from '../../shared/stage.js?v=11';
+import { createControls,bindTouch } from '../../shared/controls.js?v=11';
 import { createWalker } from '../../shared/walker.js';
-import { buildCity } from '../../shared/city3d.js';
+import { buildCity } from '../../shared/city3d.js?v=11';
 import CITY from '../../shared/city.js';
 import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
-const walk = createWalker(camera, { maxV: 8, dist: 4.6, height: 2.3, look: 0.5 });
+const walk = createWalker(camera, { maxV: 8, dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
 const button = $('go'), caption = button.textContent;
@@ -227,7 +235,24 @@ function say(s, dur = 1.3) { msg.textContent = s; msg.classList.add('on'); msgT 
 $('targets').innerHTML = MEDALS.map((m) => `<span style="--m:${m[1]}">${m[0]} ${clock(m[2])}</span>`).join('');
 function gateLook(gt) { gt.mat.color.setHex(gt.state === 1 ? 0x9fd6a8 : gt.state === 2 ? 0xe8a0a0 : 0xffffff); gt.tick.className = gt.last ? 'end' : gt.state === 1 ? 'ok' : gt.state === 2 ? 'miss' : ''; }
 function nextGate() { return gates.find((g) => g.state === 0); }
+// Coni da allenamento alti 22 cm. La traiettoria verticale coincide
+// con le chiavi del salto di Joker nel GLB.
+for(const cone of cones)cone.g.scale.setScalar(.22/.62);
+let leapTime=null;
+const leap=$('leap');
+function jump(){
+  if(!playing||session.paused||stun>0||leapTime!==null)return;
+  leapTime=0;leap.disabled=true;
+}
+bindTouch(leap,jump);
+addEventListener('keydown',e=>{
+  if(e.code==='Space' && !e.repeat && playing && e.target.tagName!=='BUTTON'){
+    e.preventDefault();jump();
+  }
+});
 function start() {
+  leapTime=null;leap.disabled=false;leap.hidden=false;
+  $('c').focus({preventScroll:true});
   seed = (Date.now() % 2147483646) + 1; placeObstacles();
   for (const b of bikes) { b.d = -1; b.g.visible = false; } spawnBikes(0, true);
   for (const g of gates) { g.state = 0; gateLook(g); }
@@ -235,6 +260,7 @@ function start() {
   msgT = 0; msg.classList.remove('on'); playing = true; running = false; $('start').hidden = true; $('end').hidden = true; say('Via quando vuoi!', 1.6);
 }
 function finish(late) {
+  leapTime=null;leap.hidden=true;
   playing = false; running = false; const tot = time;
   $('final').textContent = clock(tot); $('endT').textContent = late ? 'Tempo scaduto' : 'Arrivo!';
   if (late) { $('medal').style.setProperty('--m', 'transparent'); $('medal').textContent = 'Mancavano ' + Math.round(LEN - prog) + ' m all’arrivo';
@@ -258,9 +284,16 @@ function step(dt, draw = true) {
   if (playing && !running && Math.hypot(ix, iy) > 0.08) running = true;   // il cronometro parte al primo movimento
   stun = Math.max(0, stun - dt);
   walk.steer(dt, ix, iy, playing && stun === 0);
+  if(leapTime!==null){
+    const prev=leapTime;
+    leapTime+=dt;
+    if(prev<.7&&leapTime>=.7)landing();
+    if(leapTime>=1){leapTime=null;leap.disabled=false}
+  }
+  const elevation=leapTime===null?0:Math.max(0,4.905*(leapTime-.20)*(.70-leapTime));
   let inPuddle = null;
   for (const p of puddles) { const d = Math.hypot(p.x - px, p.y - py); if (d < p.r * 0.9) inPuddle = p; else p.in = false; }
-  if (inPuddle) { walk.speed = Math.min(walk.speed, 2.4); if (!inPuddle.in && playing) { inPuddle.in = true; say('Pozzanghera!', 0.9); } }
+  if (inPuddle && elevation<.04) { walk.speed = Math.min(walk.speed, 2.4); if (!inPuddle.in && playing) { inPuddle.in = true; say('Pozzanghera!', 0.9); } }
   const h = walk.heading;
   // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
   const mx = Math.sin(h) * walk.speed * dt, my = -Math.cos(h) * walk.speed * dt;
@@ -272,11 +305,11 @@ function step(dt, draw = true) {
     // porte: si prende passando vicino; se l'avanzamento la supera di 30 m senza passarci è saltata
     for (const g of gates) if (running && g.state === 0) {
       // la pista ripassa vicino ad alcune porte: conta solo se ci sei arrivato lungo il percorso
-      if (Math.hypot(g.x - px, g.y - py) < GATE_R && Math.abs(prog - g.d) < 60) { g.state = 1; taken++; gateLook(g); panT = 1;
+      if (Math.hypot(g.x - px, g.y - py) < GATE_R && Math.abs(prog - g.d) < 60) { g.state = 1; taken++; chime(); gateLook(g); panT = 1;
         if (g.last) { say('Arrivo!'); finish(); break; } say(g.k + '/' + NG + ' · ' + clock(time)); }
       else if (!g.last && prog > g.d + 30) { g.state = 2; missed++; time += GATE_PEN; gateLook(g); say('Porta saltata! +' + GATE_PEN + ' s', 1.8); }
     }
-    for (const c of cones) if (!c.hit && Math.hypot(c.x - px, c.y - py) < 0.55) { c.hit = true; c.dir = h; bump('cone'); }
+    for (const c of cones) if (!c.hit && elevation<.22 && Math.hypot(c.x - px, c.y - py) < 0.32) { c.hit = true; c.dir = h; bump('cone'); }
     for (const p of pigeons) if (!p.hit && p.z < 0.6 && Math.hypot(p.x - px, p.y - py) < 0.6) { for (const q of pigeons) if (q.flock === p.flock) q.hit = true; bump('pigeon'); }
     for (const b of bikes) if (b.d >= 0 && !b.hit && Math.hypot(b.x - px, b.y - py) < 0.95) { b.hit = true; b.wob = 1; bump('bike'); }
   }
@@ -301,7 +334,7 @@ function step(dt, draw = true) {
   panT = Math.max(0, panT - dt);
   const real = walk.speed;
   joker.group.position.set(px, 0, -py); joker.group.rotation.y = h;
-  joker.update(dt, { speed: real, turn: walk.turn, pant: panT > 0 || stun > 0 ? 0.3 : null, ears: walk.speed > 3 ? 0.6 : 0 });
+  joker.update(dt, { clip:leapTime===null?null:"Salta",clipTime:leapTime,speed: real, turn: walk.turn, pant: panT > 0 || stun > 0 ? 0.3 : null, ears: walk.speed > 3 ? 0.6 : 0 });
   walk.follow(dt, px, -py);
   follow(px, -py);
   if (draw) {
@@ -316,15 +349,16 @@ function step(dt, draw = true) {
     city.drawMap(mctx, px, py, h, (g, toMap) => { g.lineWidth = 2;
       for (const gt of gates) { const [x, y] = toMap(gt.x, gt.y); if (x < -10 || y < -10 || x > g.canvas.width + 10 || y > g.canvas.height + 10) continue;
         g.fillStyle = gt.state === 1 ? '#3f9a57' : gt.state === 2 ? '#c94f4f' : gt === ng ? '#f2c200' : '#fff'; g.strokeStyle = '#22302a'; g.fillRect(x - 7, y - 7, 14, 14); g.strokeRect(x - 7, y - 7, 14, 14); } });
+    city.updateTrees(performance.now()/1000,camera);
     renderer.render(scene, camera);
   }
 }
 placeObstacles(); walk.face(startH);
-import { runGame } from '../../shared/session.js';
+import { runGame } from '../../shared/session.js?v=11';
 const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Corsa'});
 window.__g = { step, inp: ctl.inp, start, route: R, routeAt, LEN, blocked: city.blocked, gates: () => gates.map((g) => ({ k: g.k, d: g.d, x: g.x, y: g.y, state: g.state })),
   obstacles: () => ({ cones: cones.filter((c) => !c.hit).map((c) => [c.x, c.y]), puddles: puddles.map((p) => [p.x, p.y, p.r]), pigeons: pigeons.filter((p) => p.z < 0.6 && p.g.visible).map((p) => [p.x, p.y]), bikes: bikes.filter((b) => b.d >= 0 && !b.hit).map((b) => [b.x, b.y]) }),
-  st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, heading: walk.heading, time, prog, taken, missed, hits, hitPen, kinds, playing, running, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
+  st: () => ({ paused:session.paused, leapTime, x: px, y: py, yaw: walk.camYaw, heading: walk.heading, time, prog, taken, missed, hits, hitPen, kinds, playing, running, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
 </script>
 </body>
 </html>

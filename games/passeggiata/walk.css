@@ -108,18 +108,27 @@ h1{font:normal clamp(38px,5.25vw,94px)/1.01 Georgia,'Times New Roman',serif;lett
  #map p,.mapLayout .gameName{display:none!important}
  #dest button{min-height:39px;padding:5px 12px}#paper{max-height:67vh;width:auto;max-width:100%}
 }
-@media(min-width:951px) and (max-width:1120px){
- #guide{max-width:47%;font-size:13px}
+#hud #actions button{position:relative;touch-action:none;overflow:hidden;padding:0 14px;font:800 14px Nunito,sans-serif;box-shadow:0 3px 0 #09291e73}
+#actions button[aria-pressed=true]::after{content:'';position:absolute;bottom:0;height:5px;background:#d67b28;left:0;width:var(--progress,0%)}
+#actions button:active{transform:translateY(2px)}
+#guide{max-width:min(42%,460px)}
+#intro h1,#mapHead{font-family:Fredoka,sans-serif;font-weight:700}
+#go{box-shadow:0 4px #db962e,0 6px 14px #04201a66;font-family:Nunito,sans-serif}
+#hud #actions button[aria-pressed=true]{color:var(--night);background:var(--yellow)}
+@media(max-width:1300px){
+ #guide{left:50%;transform:translateX(-50%);bottom:auto;top:calc(var(--top) + 67px);width:max-content;max-width:90vw;min-height:0;font-size:13px}
 }
-@media(pointer:coarse){
+@media(pointer:coarse),(max-width:780px){
  #actions{display:grid;grid-template-columns:repeat(2,1fr);bottom:var(--btm)}
- #actions button{height:61px;width:61px}
+ #hud #actions button{height:clamp(52px,8.2dvh,68px);width:clamp(58px,16vw,70px);flex-direction:column;gap:2px;font-size:12px;border-radius:22px;padding:0}
+ #hud #actions button svg{width:23px;height:23px}
 }
-@media(pointer:fine) and (max-width:550px){
- #actions{left:6px;right:6px;gap:4px;justify-content:center}
- #actions button{font-size:13px;padding:0 10px;gap:4px}
- #actions button svg{width:16px}
+@media(max-height:500px) and (orientation:landscape){
+ #actions{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;bottom:var(--btm)}
+ #hud #actions button{height:49px;width:58px;font-size:11px;gap:1px}
+ #hud #actions button svg{width:20px;height:20px}
+ #guide{display:none}
 }
-@media(max-height:500px) and (pointer:coarse){
- #actions{display:flex}
-}
+
+body:has(#go:disabled){background:#103d34 url(../../assets/lago.webp) 70% center/cover no-repeat}
+body:has(#go:disabled) #c{visibility:hidden}
