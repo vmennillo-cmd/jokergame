@@ -115,3 +115,16 @@ export function breath(sniff,effort=1){
   amp.gain.setValueCurveAtTime([0,.44*peak,peak,.82*peak,.48*peak,.2*peak,0],t,d);
   n.connect(f).connect(amp).connect(bus);play(n,t,d);
 }
+
+// Due brevi fischi con una piccola flessione finale.
+export function whistle(){
+  unlock();
+  if(!bus||!volume())return;
+  for(const offset of [0,.205]){
+    const t=ctx.currentTime+offset,osc=ctx.createOscillator();
+    osc.frequency.setValueAtTime(1160,t);
+    osc.frequency.linearRampToValueAtTime(1570,t+.061);
+    osc.frequency.linearRampToValueAtTime(offset?1000:1450,t+.16);
+    osc.connect(envelope(t,.19,.085));play(osc,t,.19);
+  }
+}

@@ -2,15 +2,21 @@ import * as T from '../../shared/three.module.min.js';
 
 // Proiezione separata del mantello. Si riutilizzano le ossa già animate.
 // L'intera foresta non deve ripetere il passaggio ombre a ogni passo.
-export function silhouette(renderer,dog,soil,pier,compact){
+export function silhouette(renderer,dog,soil,pier,compact,luna){
   const skin=dog.group.getObjectByName('Mantello');
   if(!skin?.isSkinnedMesh)return ()=>{};
   const cast=new T.Scene(),camera=new T.OrthographicCamera(-.83,.83,.83,-.83,.01,8);
   const size=compact?128:224,mask=new T.WebGLRenderTarget(size,size,{depthBuffer:false});
-  const body=new T.SkinnedMesh(skin.geometry,new T.MeshBasicMaterial({depthTest:false,depthWrite:false}));
-  body.bind(skin.skeleton,skin.bindMatrix);
-  body.matrixAutoUpdate=false;body.frustumCulled=false;
-  cast.background=new T.Color(0);cast.add(body);
+  cast.background=new T.Color(0);
+  function caster(mesh){
+    const body=new T.SkinnedMesh(mesh.geometry,new T.MeshBasicMaterial({depthTest:false,depthWrite:false}));
+    body.bind(mesh.skeleton,mesh.bindMatrix);
+    body.matrixAutoUpdate=false;body.frustumCulled=false;
+    cast.add(body);
+    return body;
+  }
+  const body=caster(skin),other=luna?.group.getObjectByName('Mantello');
+  const partner=other&&caster(other);
   const transform={value:new T.Matrix4()},origin={value:new T.Vector3()};
   function receive(mat){
     const previous=mat.onBeforeCompile;
@@ -40,7 +46,23 @@ export function silhouette(renderer,dog,soil,pier,compact){
   return (base,direction)=>{
     dog.group.updateWorldMatrix(true,true);
     body.matrix.copy(skin.matrixWorld);
-    origin.value.copy(base);origin.value.y+=.32;
+    // Un'unica proiezione per entrambi quando si incontrano.
+    origin.value.copy(base);
+    let extent=.83;
+    if(partner){
+      const pos=luna.group.parent.position;
+      const d=base.distanceTo(pos);
+      partner.visible=luna.group.visible&&d<3.6;
+      if(partner.visible){
+        luna.group.updateWorldMatrix(true,true);
+        partner.matrix.copy(other.matrixWorld);
+        origin.value.lerp(pos,.5);
+        extent+=.5*d;
+      }
+    }
+    camera.zoom=.83/extent;
+    camera.updateProjectionMatrix();
+    origin.value.y+=.32;
     camera.position.copy(origin.value).addScaledVector(direction,3);
     camera.lookAt(origin.value);camera.updateMatrixWorld();
     transform.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);

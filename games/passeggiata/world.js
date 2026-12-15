@@ -1,10 +1,11 @@
+import {companion} from './companion.js?v=13';
 import {addMallards} from './mallards.js';
-import {createTracks} from './tracks.js';
+import {createTracks} from './tracks.js?v=13';
 import {daylight} from './daylight.js';
-import {silhouette} from './silhouette.js';
+import {silhouette} from './silhouette.js?v=13';
 import {prefs,resolution} from '../../shared/settings.js?v=12';
 import * as T from '../../shared/three.module.min.js';
-import {createJoker,choice} from '../../shared/dog.js?v=12';
+import {createJoker,choice} from '../../shared/dog.js?v=13';
 import {floorY,makeTerrain,clamp,smooth} from './terrain.js?v=12';
 import {createScenery} from './scenery.js?v=12';
 import {addLake} from './lake.js?v=12';
@@ -24,13 +25,14 @@ export async function makeWorld(canvas){
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.023;sun.shadow.bias=-.00022;
   const hemi=new T.HemisphereLight();
   scene.add(hemi,sun,sun.target);
-  const [maps,dog]=await Promise.all([makeTerrain(scene,compact),createJoker({detail:compact&&choice()==="classico"?.63:1})]);
+  const [maps,dog,luna]=await Promise.all([makeTerrain(scene,compact),createJoker({detail:compact&&choice()==="classico"?.63:1}),
+    createJoker({model:'luna'})]);
   const scenery=createScenery(scene,maps,compact);
   const {light,apply}=daylight(scene,sun,hemi,maps.sky);
   const flock=addMallards(scene);
   camera.layers.enable(1);
   const lake=addLake(scene,renderer,compact,light);
-  const shade=silhouette(renderer,dog,maps.soil,scenery.pier,compact);
+  const shade=silhouette(renderer,dog,maps.soil,scenery.pier,compact,luna);
   document.documentElement.dataset.joker=dog.tripo?'tripo':'classico';
   // Le ombre della vegetazione restano ferme fra un settore e l'altro.
   // Una penombra aderente al terreno si muove con il cane.
@@ -57,21 +59,44 @@ export async function makeWorld(canvas){
     camera.updateProjectionMatrix();
   }
   size();addEventListener('resize',size);addEventListener('preferences',size);
-  let tx=Infinity,tz=Infinity;
-  function place(dt,state){
-    const {x,z,heading,speed}=state;
+  function ground(root,dt,{x,z,heading}){
     const h=floorY(x,z);
-    footprint.position.set(x,h+.007,z);
+    root.position.set(x,h+.007,z);
     const fx=Math.sin(heading)*.23,fz=Math.cos(heading)*.23;
     const pitch=clamp(Math.atan2(floorY(x-fx,z-fz)-floorY(x+fx,z+fz),.46),-.42,.42);
     const tilt=clamp(Math.atan2(floorY(x+fz,z-fx)-floorY(x-fz,z+fx),.46),-.32,.32);
     const follow=dt?1-Math.exp(-dt*20):1;
-    const r=footprint.rotation;
+    const r=root.rotation;
     r.set(r.x+(pitch-r.x)*follow,heading,r.z+(tilt-r.z)*follow,'YXZ');
-    const t=state.clipTime;
-    const jump=state.clip==='Salta'?Math.max(0,(t-.2)*(.7-t))*16:0;
-    shadow.material.opacity=1-.6*jump;
-    shadow.scale.setScalar(1+.25*jump);
+  }
+  function contactShadow(mesh,clip,t){
+    const jump=clip==='Salta'?Math.max(0,(t-.2)*(.7-t))*16:0;
+    mesh.material.opacity=1-.6*jump;
+    mesh.scale.setScalar(1+.25*jump);
+  }
+  let friend,partner;
+  if(luna){
+    dog.addClip?.(luna.invite);
+    partner=new T.Group();
+    scene.add(partner);
+    const contact=shadow.clone();
+    contact.material=shadow.material.clone();
+    partner.add(luna.group,contact);
+    luna.group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
+    friend=companion(luna,scenery.obstacles,(dt,p,clip,time)=>{
+      ground(partner,dt,p);
+      contactShadow(contact,clip,time);
+    },createTracks(scene,true));
+    partner.visible=false;
+  }
+  let tx=Infinity,tz=Infinity;
+  function place(dt,state){
+    const {x,z,heading,speed}=state;
+    const h=floorY(x,z);
+    ground(footprint,dt,state);
+    const greeting=friend?.update(dt,state);
+    if(partner)partner.visible=luna.group.visible;
+    contactShadow(shadow,state.clip,state.clipTime);
     const bird=flock.update(dt,state);
     let interest;
     if(bird&&!state.clip&&!state.sniff&&speed<.26){
@@ -79,7 +104,10 @@ export async function makeWorld(canvas){
       const yaw=Math.atan2(Math.sin(offset),Math.cos(offset));
       if(Math.abs(yaw)<1.32)interest={yaw:clamp(yaw,-.66,.66),nod:Math.atan2(h+.17,Math.hypot(x-bird.x,z-bird.z))};
     }
-    dog.update(dt,{...tracks(dt,state),interest,clip:state.clip,clipTime:state.clipTime,speed,pant:true,calm:state.sniff>0,turn:state.turn});
+    const bow=dog.tripo&&greeting?.clip;
+    dog.update(dt,{...tracks(dt,state),interest:greeting?.interest||interest,happy:greeting?.happy,
+      clip:bow||state.clip,clipTime:bow?greeting.clipTime:state.clipTime,
+      speed,pant:true,calm:state.sniff>0,turn:state.turn});
     if(apply()||Math.hypot(tx-x,tz-z)>8){
       tx=x;tz=z;sun.target.position.set(x,h,z);sun.position.copy(sun.target.position).addScaledVector(light.direction.value,65);
       renderer.shadowMap.needsUpdate=true;
@@ -110,5 +138,5 @@ export async function makeWorld(canvas){
   function adapt(value){
     const v=clamp(value,.65,1);if(quality!==v){quality=v;size()}
   }
-  return {place,render,obstacles,adapt,compact};
+  return {place,render,obstacles,adapt,compact,friend};
 }

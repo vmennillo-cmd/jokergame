@@ -40,6 +40,7 @@ In Corsa usa Salta o la barra spaziatrice per superare i coni da 22 cm e le pozz
 
 Un paesaggio originale ispirato agli Appennini. Il percorso storico resta raggiungibile da Vai a Caserta. La versione per il browser richiede WebGL 2. Le texture fotografiche e il cielo sono risorse CC0 di Poly Haven. Gli autori e le fonti sono elencati in games/passeggiata/maps/CREDITS.txt.
 
+- Tocca **Gioca con Luna** o premi **L** e fermati per scambiare un inchino. Prova Salta e Abbaia quando Luna è accanto a Joker. Luna lascia le sue impronte, segue Joker sulla terraferma e lo aspetta a riva. Con **Saluta Luna** o **L** puoi riprendere la passeggiata da solo.
 - Cambia la luce in Impostazioni → Luce al lago. Mattino, Giorno e Tramonto regolano il cielo, la foschia, le ombre e il riflesso sull’acqua. Il tramonto è la scelta iniziale.
 - Cammina fino in fondo al pontile e fermati vicino ai germani. Joker segue con il muso gli animali che ha davanti. Se abbaia vicino alla famiglia, gli adulti e i piccoli si allontanano. Le scie seguono la direzione del nuoto.
 - Lungo la riva, fuori dal pontile, Joker può bagnarsi le zampe fino a circa 6,5 cm di profondità. I passi muovono l’acqua. Sul sentiero e sulla sponda morbida le orme svaniscono gradualmente.

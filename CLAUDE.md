@@ -14,6 +14,7 @@ Rispondi a Vincenzo in italiano, in modo diretto e operativo.
 - `cf5ea80` ha introdotto Joker 4, gli oggetti GLB, Riporto al parco e il Lago delle Ginestre. La passeggiata al lago è la destinazione principale.
 - `51949ca` ha introdotto il menu per giocatori con i cinque giochi, pausa e impostazioni persistenti. Gli strumenti di sviluppo e i download restano fuori dal menu. Joker ha 11 animazioni. Si può tenere il joystick premuto e usare i pulsanti con un secondo dito. In Corsa il salto permette di superare coni e pozzanghere. In città sono già cambiati alberi, trama stradale e camera.
 - `fe9cecf` ha aggiunto al lago tre luci, ombre animate, andatura sincronizzata con la distanza, impronte, suoni, acqua bassa e germani. I nuovi parametri di animazione sono facoltativi. Le prove touch sono state eseguite in Chromium con emulazione mobile.
+- Al lago è arrivata Luna. `games/passeggiata/companion.js` gestisce incontro e movimento. `assets/luna.glb` contiene anche la clip Invito, che la passeggiata riusa sullo scheletro di Joker. Le orecchie seguono fase e sterzata. I parametri precedenti di `createJoker()` restano compatibili. La città non deve caricare Luna. Prove con `node --test tests/luna.test.mjs` su Node 22.7 o successivo.
 
 ## Avvio in locale
 `npm start` (oppure `node serve.js [cartella] [porta]`) e apri http://localhost:8000. Python non è installato su questo PC: usare Node.

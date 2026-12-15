@@ -132,3 +132,11 @@ h1{font:normal clamp(38px,5.25vw,94px)/1.01 Georgia,'Times New Roman',serif;lett
 
 body:has(#go:disabled){background:#103d34 url(../../assets/lago.webp) 70% center/cover no-repeat}
 body:has(#go:disabled) #c{visibility:hidden}
+
+#hud #friend{position:absolute;left:var(--top);bottom:calc(var(--btm) + 60px);padding:0 15px;touch-action:none;font:800 14px Nunito,sans-serif}
+@media(pointer:coarse),(max-width:780px){
+ #hud #friend{bottom:calc(var(--btm) + 138px);padding:0 12px;font-size:13px;gap:6px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #hud #friend{bottom:auto;top:calc(var(--top) + 56px)}
+}

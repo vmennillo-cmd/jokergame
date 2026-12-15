@@ -14,8 +14,9 @@ export async function createJoker(opts = {}) {
   const model = opts.model || choice();
   if (model === 'classico') return classic(opts);
   try {
-    const asset=new URL(model==='v3'?'../assets/joker-v3.glb':'../assets/joker.glb?v=11',import.meta.url);
-    const go=document.querySelector('#go:disabled');
+    const companion=model==='luna';
+    const asset=new URL(companion?'../assets/luna.glb?v=13':model==='v3'?'../assets/joker-v3.glb':'../assets/joker.glb?v=11',import.meta.url);
+    const go=!companion&&document.querySelector('#go:disabled');
     const {scene:group, animations}=await new GLTFLoader().loadAsync(asset.href,e=>{
       if(!go||!e.total)return;
       const label=go.querySelector('span')||go;
@@ -25,7 +26,7 @@ export async function createJoker(opts = {}) {
     const mouth = group.getObjectByName('Presa'), head = group.getObjectByName('Testa');
     const mixer = new T.AnimationMixer(group);
     const actions = Object.fromEntries(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
-    if (!mouth || !head || !['Fermo','Passo','Corsa','Fiuto',...(model==='v3'?[]:['Pipì','Cacca','Salta','Abbaia'])].every(k => actions[k])) throw Error('Rig incompleto');
+    if (!mouth || !head || !['Fermo','Passo','Corsa','Fiuto',...(companion?['Invito','Salta']:model==='v3'?[]:['Pipì','Cacca','Salta','Abbaia'])].every(k => actions[k])) throw Error('Rig incompleto');
     group.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = o.name !== 'Ciuffi';
@@ -38,7 +39,7 @@ export async function createJoker(opts = {}) {
       for(const sign of [-1,1]){
         const bone=group.getObjectByName(sign>0?'OrecchioD':'OrecchioS');
         const axis=new T.Vector3(-1,0,-.32*sign).transformDirection(skin.boneInverses[skin.bones.indexOf(bone)]);
-        ears.push({bone,axis,base:bone.quaternion.clone()});
+        ears.push({bone,axis,sign,base:bone.quaternion.clone()});
       }
     }
     const rot=new T.Quaternion();
@@ -46,7 +47,11 @@ export async function createJoker(opts = {}) {
     const crown=group.getObjectByName('Mantello').skeleton;
     const turn=new T.Vector3(1,0,0).transformDirection(crown.boneInverses[crown.bones.indexOf(head)]);
     const gazeAxis=new T.Vector3(0,1,0).transformDirection(crown.boneInverses[crown.bones.indexOf(head)]);
-    let yaw=0,nod=0;
+    let yaw=0,nod=0,earSwing=0;
+    const tail=group.getObjectByName('Coda');
+    const tailPose=tail?.quaternion.clone();
+    const wagAxis=tail&&new T.Vector3(0,0,1).transformDirection(crown.boneInverses[crown.bones.indexOf(tail)]);
+    let wag=0,clock=0;
     const jaw=group.getObjectByName('Mandibola'),tongue=group.getObjectByName('Lingua');
     // La presa esclude la lingua e tiene la mandibola aperta sulla pallina.
     const jawPose=jaw?.quaternion.clone();
@@ -69,6 +74,7 @@ export async function createJoker(opts = {}) {
       action.timeScale=state.clip ? 1 : name==='Corsa' ? Math.min(1.95,.9+.14*speed) : name==='Passo' ? Math.min(1.47,.40+.54*speed) : 1;
       for(const e of ears)e.bone.quaternion.copy(e.base);
       head.quaternion.copy(neckPose);
+      if(tail)tail.quaternion.copy(tailPose);
       if(tongue)tongue.scale.setScalar(1);
       if(jaw)jaw.quaternion.copy(jawPose);
       if(state.clip && state.clipTime!=null){
@@ -98,14 +104,32 @@ export async function createJoker(opts = {}) {
         head.quaternion.multiply(rot.setFromAxisAngle(turn,nod));
       }
       if(state.lift)head.quaternion.multiply(rot.setFromAxisAngle(turn, -state.lift));
+      // Il rimbalzo segue il contatto delle zampe. In curva le due orecchie
+      // reagiscono in modo diverso e tornano gradualmente a riposo.
+      const moving=!state.clip&&state.phase!=null?Math.min(1,speed/1.6):0;
+      const beat=(state.phase||0)*Math.PI*(gait?2:4);
+      earSwing=dt?T.MathUtils.damp(earSwing,moving*(state.turn||0),9,dt):0;
+      clock+=dt;
+      wag=dt?T.MathUtils.damp(wag,state.happy&&!state.clip?1:0,7,dt):0;
+      if(tail){
+        tailPose.copy(tail.quaternion);
+        tail.quaternion.multiply(rot.setFromAxisAngle(wagAxis,.37*wag*Math.sin(clock*(companion?17:14))));
+      }
       for(const e of ears){
         e.base.copy(e.bone.quaternion);
+        const bounce=(gait?.23:.12)*moving*Math.sin(beat-.8+e.sign*.21);
+        const swing=bounce+e.sign*(.2*earSwing+.12*yaw);
+        if(swing)e.bone.quaternion.multiply(rot.setFromAxisAngle(e.axis,swing));
         if(state.relax)e.bone.quaternion.multiply(rot.setFromAxisAngle(e.axis,Math.max(0,(state.earAngle || 1.04)-(name==='Respiro'?.65:name==='Curioso'?.55:0))));
       }
     }
     update(0);
-    return {group, mouth, head, update, tripo:true,model};
+    return {group, mouth, head, update, tripo:true,model,
+      invite:actions.Invito?.getClip(),
+      addClip(clip){actions[clip.name]=mixer.clipAction(clip)}
+    };
   } catch (e) {
+    if(model==='luna')return null;
     console.warn('Joker Tripo non disponibile, uso il classico',e);
     return classic(opts);
   }
