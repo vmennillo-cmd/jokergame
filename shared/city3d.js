@@ -9,6 +9,7 @@ import { buildStreets, streetPlates } from './caserta/street.js?v=14';
 import { createShade } from './caserta/shade.js?v=14';
 import { createLife } from './caserta/life.js?v=14';
 import { landmarks, markLandmarks } from './caserta/luoghi.js?v=14';
+import { markShops } from './caserta/botteghe.js?v=14';
 
 // options: cyclists e pigeons = false tolgono le comparse dove bici e piccioni sono già ostacoli del gioco (Corsa)
 export function buildCity(scene, CITY, options = {}) {
@@ -69,7 +70,7 @@ export function buildCity(scene, CITY, options = {}) {
   // tutto ciò che sta in un riquadro, senza doppioni
   const within = (grid, x0, y0, x1, y1) => { const out = new Set(); for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL); cy++) for (const v of grid.get(key(cx, cy)) || []) out.add(v); return [...out]; };
   const nearRoad = (x, y, max) => { const e = max - 8; for (let cx = Math.floor((x - e) / CELL); cx <= Math.floor((x + e) / CELL); cx++) for (let cy = Math.floor((y - e) / CELL); cy <= Math.floor((y + e) / CELL); cy++) for (const q of rAll.get(key(cx, cy)) || []) if (segDist(x, y, q[0], q[1]) < max) return true; return false; };
-  markLandmarks(CITY);
+  markLandmarks(CITY); markShops(CITY, segDist);
   CITY.bld.forEach((b, bi) => {
     b.height = b.tall || (b.h ? Math.max(3.4, b.h) : 3.2 + 3.1 * (1 + Math.floor(hash(bi, 7) * 4)));
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }

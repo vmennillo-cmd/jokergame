@@ -2,6 +2,7 @@
 // La pianta degli edifici viene da OpenStreetMap. Colori, aperture e negozi senza nome sono una ricostruzione indicativa.
 import * as THREE from '../three.module.min.js';
 import { hash, pick, texture, merge, box, rod, paint } from './kit.js?v=14';
+import { shopKinds, shopfront } from './botteghe.js?v=14';
 
 const GROUND_H = 3.3, FLOOR_H = 3.1, BAY = 3.2;
 const WALL = [0xecd39a, 0xe6c388, 0xe0b08d, 0xeee2cc, 0xdcbba6, 0xe6b976, 0xd9cdb8, 0xeedba9, 0xd2b794, 0xebe6d8], ROOF = [0xa5644a, 0x9a8f85, 0xb07a5c, 0x8f8a84];
@@ -94,6 +95,8 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
   pool.kind('clima', merge([[box(0.78, 0.54, 0.28, 0, 0, 0.2), 0xe6e4dd], [new THREE.CylinderGeometry(0.2, 0.2, 0.02, 12).rotateX(Math.PI / 2).translate(-0.12, 0, 0.35), 0x6f7375]]), paint());
   pool.kind('vaso', merge([[new THREE.CylinderGeometry(0.15, 0.1, 0.22, 8).translate(0, 0.11, 0), 0xb26a45], [new THREE.IcosahedronGeometry(0.22, 0).scale(1, 0.85, 1).translate(0, 0.36, 0), 0x5d8347], [new THREE.IcosahedronGeometry(0.08, 0).translate(0.1, 0.5, 0.08), 0xc9525a], [new THREE.IcosahedronGeometry(0.07, 0).translate(-0.1, 0.46, 0.1), 0xd9697a]]), paint());
 
+  shopKinds(pool);
+
   // santuario: portone pieno e finestre alte, forma indicativa
   const leaf = new THREE.Shape(); leaf.moveTo(-0.66, 0); leaf.lineTo(0.66, 0); leaf.lineTo(0.66, 1.93); leaf.absarc(0, 1.93, 0.66, 0, Math.PI, false);
   const arch = new THREE.ShapeGeometry(leaf, 8).translate(0, 0, 0.03); arch.computeVertexNormals();
@@ -119,8 +122,9 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
       if (church) { const n = Math.max(1, Math.round(len / 7)), front = len < 30; put('zoccolo', len / 2, 0, 0, len); for (let k = 0; k < n; k++) { const s = (k + 0.5) * len / n, mid = front && k === (n >> 1); if (mid) { put('portale', s, 0, 0, 1.7, 1.6, 1.3); put('portone', s, 0, 0, 1.7, 1.6, 1); } put('finestrone', s, mid ? 6.6 : 4.6, 0, 1.1, 1.15, 1); put('portale', s, mid ? 6.6 : 4.6, 0, 1.1, 1.15, 0.7); } continue; }
       if (!m) { put('zoccolo', len / 2, 0, 0, len); continue; }
       const bw = len / m, gk = bw / BAY; if (len > 7 && h > 5) put('pluviale', 0.25, 0, 0, 1, h - 0.3, 1);
-      for (let k = 0; k < m; k++) { const s = (k + 0.5) * bw, kind = GROUNDS[gi][k % 2], r = hash(bi * 31 + i, k + 40);
-        if (kind === 'door') { put('portale', s, 0, 0, gk, 1, 1); if (r < 0.35) put('lanterna', s + 1.15 * gk, 0, 0); if (r > 0.72) { put('vaso', s - 1.12 * gk, 0, 0.26); put('vaso', s + 1.12 * gk, 0, 0.26); } }
+      for (let k = 0; k < m; k++) { const s = (k + 0.5) * bw, kind = GROUNDS[gi][k % 2], r = hash(bi * 31 + i, k + 40), own = b.shops?.find((q) => Math.hypot(a[0] + ux * s - q.at[0], a[1] + uy * s - q.at[1]) < 1.2);
+        if (own) shopfront(own, put, s, len);
+        else if (kind === 'door') { put('portale', s, 0, 0, gk, 1, 1); if (r < 0.35) put('lanterna', s + 1.15 * gk, 0, 0); if (r > 0.72) { put('vaso', s - 1.12 * gk, 0, 0.26); put('vaso', s + 1.12 * gk, 0, 0.26); } }
         else if (kind === 'window' || kind === 'shutter') { if (kind === 'window') put('zoccolo', s, 0, 0, bw); else { put('zoccolo', s - bw * 0.455, 0, 0, bw * 0.09); put('zoccolo', s + bw * 0.455, 0, 0, bw * 0.09); } }
         else if (r < 0.5 && !b.sign?.(a[0] + ux * s, a[1] + uy * s)) { const cc = pick(CLOTH, hash(bi, 23)); put('tenda', s, 0, 0, gk * 0.88, 1, 1, cc); put('bracci', s, 0, 0, gk * 0.88, 1, 1); }
         for (let f = 0; f < levels; f++) { const y = hg + f * lh, rr = hash(bi * 17 + i, k * 9 + f);
