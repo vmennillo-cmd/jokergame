@@ -54,7 +54,7 @@ import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=12';
 import { createControls } from '../../shared/controls.js?v=12';
 import { createWalker } from '../../shared/walker.js';
-import { buildCity } from '../../shared/city3d.js?v=11';
+import { buildCity } from '../../shared/city3d.js?v=13';
 import CITY from '../../shared/city.js';
 import { getBest, setBest } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
@@ -175,14 +175,14 @@ function step(dt, draw = true) {
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) msg.classList.remove('on'); }
     city.drawMap(mctx, px, py, heading, (g, toMap) => { g.fillStyle = '#f2c200'; g.strokeStyle = '#5a4500'; g.lineWidth = 2;
       for (const o of bones) if (!o.got) { const [x, y] = toMap(o.x, o.y); if (x < -8 || y < -8 || x > g.canvas.width + 8 || y > g.canvas.height + 8) continue; g.beginPath(); g.arc(x, y, 7, 0, 6.283); g.fill(); g.stroke(); } });
-    city.updateTrees(performance.now()/1000,camera);
+    city.updateTrees(performance.now()/1000,camera,{x:px,y:py});
     renderer.render(scene, camera);
   }
 }
 placeBones(); walk.face(startH);
 import { runGame } from '../../shared/session.js?v=12';
 const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Raccolta'});
-window.__g = { step, inp: ctl.inp, start, route: R, bones: () => bones.map((o) => ({ x: o.x, y: o.y, got: o.got })),
+window.__g = { step, renderer, inp: ctl.inp, start, route: R, bones: () => bones.map((o) => ({ x: o.x, y: o.y, got: o.got })),
   st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, got, time, walked, playing, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
 </script>
 </body>

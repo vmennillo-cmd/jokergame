@@ -15,6 +15,16 @@ Rispondi a Vincenzo in italiano, in modo diretto e operativo.
 - `51949ca` ha introdotto il menu per giocatori con i cinque giochi, pausa e impostazioni persistenti. Gli strumenti di sviluppo e i download restano fuori dal menu. Joker ha 11 animazioni. Si può tenere il joystick premuto e usare i pulsanti con un secondo dito. In Corsa il salto permette di superare coni e pozzanghere. In città sono già cambiati alberi, trama stradale e camera.
 - `fe9cecf` ha aggiunto al lago tre luci, ombre animate, andatura sincronizzata con la distanza, impronte, suoni, acqua bassa e germani. I nuovi parametri di animazione sono facoltativi. Le prove touch sono state eseguite in Chromium con emulazione mobile.
 
+- Ramo `claude/caserta-realismo`: nuova Caserta a quota cane. Misure, schermate e limiti in `docs/caserta/README.md`.
+
+## Moduli di Caserta (`shared/caserta/`)
+
+- `kit.js` utilità e `createPool` (istanze disegnate solo attorno alla camera), `facades.js` facciate e volumi, `street.js` cordoli, auto, lampioni, arredo e targhe, `shade.js` ombre a terra in tessere da 48 m, `figures.js` persone, ciclisti e piccioni, `life.js` il loro movimento, `luoghi.js` stazione, santuario, edicola e taxi.
+- `buildCity(scene, CITY, { cyclists, pigeons })`: la Corsa passa `false` per entrambi, perché lì bici e piccioni sono ostacoli. `city.updateTrees(secondi, camera, { x, y })` aggiorna tutto; il terzo argomento è la posizione di Joker, facoltativo.
+- Passanti, ciclisti e piccioni di contorno non hanno collisioni. Panchine, cestini, fioriere, paletti ed edicola sì, ma l'arredo sta ad almeno 3,4 m dalla pista.
+- Le pareti hanno una sola faccia, verso l'esterno. Joker cammina a quota zero: il cordolo è un rilievo di 8 cm e il marciapiede resta piano.
+- Se cambi un modulo aumenta `?v=` negli import dei moduli e nelle quattro pagine.
+
 ## Avvio in locale
 `npm start` (oppure `node serve.js [cartella] [porta]`) e apri http://localhost:8000. Python non è installato su questo PC: usare Node.
 

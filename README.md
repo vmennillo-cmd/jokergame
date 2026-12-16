@@ -21,6 +21,7 @@ oppure `node serve.js`. Poi apri http://localhost:8000 . Serve un server perché
   - `joker.js` — il modello di Joker costruito a codice, con animazioni. `three.module.min.js` — three.js r170.
   - `stage.js` (renderer, luci, camera), `controls.js` (joystick e tastiera), `walker.js` (andatura di Joker e camera che lo segue), `ui.css` (stile comune), `medals.js` (medaglie e record).
   - `city.js` — la città già elaborata dai dati OpenStreetMap; `city3d.js` la costruisce in 3D e disegna la mappa.
+  - `caserta/` — facciate, arredo, ombre, passanti e luoghi della città. Cosa è verificato e cosa è indicativo: `docs/caserta/README.md`.
 - `games/riporto/` — gioco 1: riporto nel prato.
 - `games/passeggiata/` — gioco 2: passeggiata libera al lago. Il percorso a Caserta è disponibile in `games/passeggiata/caserta.html`.
 - `games/raccolta/` — gioco 3: raccogliere 12 ossi nei primi 1,3 km della pista ciclabile, massimo 5 minuti, con record.
