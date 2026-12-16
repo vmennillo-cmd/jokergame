@@ -1,7 +1,7 @@
 import {bindTouch} from '../../shared/controls.js?v=12';
 import {prefs,change,volume} from '../../shared/settings.js?v=12';
-import {unlock,silence,bark,landing,breath} from '../../shared/sound.js?v=12';
-import {makeWorld} from './world.js?v=12';
+import {unlock,silence,bark,landing,breath,whistle} from '../../shared/sound.js?v=13';
+import {makeWorld} from './world.js?v=13';
 import {stops} from './scenery.js?v=12';
 import {clamp,smooth,shore,floorY,outer,trail,PIER} from './terrain.js?v=12';
 import {createAmbience} from './ambience.js?v=12';
@@ -74,7 +74,7 @@ function tickAction(elapsed){
 // La camera si sposta sul fianco e torna alla direzione di marcia.
 // Anche durante la sosta si può prendere il controllo con il dito o il mouse.
 function framed(){
-  if(!autoView)return state;
+  if(!autoView)return prefs.camera&&world.friend?world.friend.frame(state):state;
   const {clip,clipTime:t,yaw,heading,pitch,distance}=state;
   const remaining=durations[clip]-t;
   const mix=smooth(0,1.22,t)*smooth(0,.84,remaining);
@@ -83,7 +83,12 @@ function framed(){
     distance:distance+((innerWidth<innerHeight?Math.max(2.22,innerHeight/innerWidth):1.57)-distance)*mix};
 }
 function manually(){
-  if(!autoView)return;
+  if(!autoView){
+    const {yaw,pitch,distance}=framed();
+    Object.assign(state,{yaw,pitch,distance});
+    world.friend?.cancelView();
+    return;
+  }
   Object.assign(state,framed());autoView=false;
 }
 function locate(s){
@@ -95,7 +100,27 @@ function locate(s){
   world.place(0,{...state,teleport:true});
   refresh();
 }
+const friendButton=$('friend');
+function syncFriend(){
+  friendButton.hidden=!world.friend;
+  const active=world.friend?.status().active||false;
+  const label=active?'Saluta Luna':'Gioca con Luna';
+  friendButton.setAttribute('aria-pressed',String(active));
+  friendButton.querySelector('span').textContent=label;
+  friendButton.title=label+' (L)';
+}
+function invite(){
+  if(!world.friend||!playing||session.paused||map.open)return;
+  tips=0;$('guide').classList.add('fade');
+  const active=world.friend.toggle(state);
+  if(active)whistle();
+  if(!clean)toast(!active?'A presto, Luna!':world.friend.status().waiting?'Luna ti aspetta a riva':'Luna sta arrivando!');
+  syncFriend();
+  canvas.focus({preventScroll:true});
+}
+bindTouch(friendButton,invite);
 function start(){
+  world.friend?.reset();syncFriend();
   playing=true;unlock();syncSound();time=0;walked=0;tips=7;sprint(false);
   $('intro').hidden=true;$('hud').hidden=false;
   $('guide').classList.toggle('fade',!prefs.hints);
@@ -135,6 +160,7 @@ function advance(dt,elapsed){
   const up=keys.has('KeyW')||keys.has('ArrowUp'),down=keys.has('KeyS')||keys.has('ArrowDown');
   const dx=clamp(inp.x+right-left,-1,1),dy=clamp(inp.y+up-down,-1,1);
   const magnitude=Math.min(1,hypot(dx,dy));
+  if(keys.has('KeyE')||keys.has('KeyQ'))manually();
   state.yaw+=dt*1.95*(keys.has('KeyE')-keys.has('KeyQ'));
   let desired=0;
   if(magnitude>.075){
@@ -176,6 +202,7 @@ function photo(){
   else $('toast').hidden=true;
 }
 function behind(){
+  world.friend?.cancelView();
   autoView=false;
   state.yaw=PI-state.heading;state.pitch=.245;state.distance=2.53;
 }
@@ -261,6 +288,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Digit2'||e.code==='Numpad2')beginAction(actions[1]);
   if(e.code==='KeyB')beginAction(actions[2]);
   if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();beginAction(actions[3])}
+  if(e.code==='KeyL')invite();
   if(e.code==='KeyF')sniff();
   if(e.code==='KeyH')photo();
   if(e.code==='KeyR')sprint(!running);
@@ -342,5 +370,5 @@ const session=runGame({step,controls:{clear},active:()=>playing,restart:start,ti
   onPause(paused){if(paused)silence();if(map.open)map.close();if(clean)photo();ambience.pause(paused)}});
 step(0);
 $('go').disabled=false;$('go').querySelector('span').textContent='Passeggia con Joker';
-window.__g={step,inp,start,st:()=>({...state,y:-state.z,walked,playing,paused:session.paused}),
+window.__g={step,inp,start,friend:()=>world.friend?.status(),st:()=>({...state,y:-state.z,walked,playing,paused:session.paused}),
   tp(x,y,h){locate({x,z:-y,yaw:PI-h})},sim(n){for(let i=0;i<n;i++)step(1/60,false)}};

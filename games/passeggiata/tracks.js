@@ -1,7 +1,7 @@
 import {splashes} from './splashes.js';
 import * as T from '../../shared/three.module.min.js';
 import {floorY,shore,trail,PIER} from './terrain.js?v=12';
-import {footfall} from '../../shared/sound.js?v=12';
+import {footfall} from '../../shared/sound.js?v=13';
 
 // Fasi ricavate dalle quote dei quattro metacarpi/metatarsi nel GLB.
 // [fotogramma di appoggio, lato, posizione lungo l'asse del cane, accento]
@@ -34,7 +34,7 @@ function padMap(){
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
 
-export function createTracks(scene){
+export function createTracks(scene,partner=false){
   const count=72,geo=new T.PlaneGeometry(.057,.066).rotateX(-Math.PI/2).rotateY(Math.PI);
   const alpha=new T.InstancedBufferAttribute(new Float32Array(count),1);
   geo.setAttribute('strength',alpha);
@@ -44,13 +44,13 @@ export function createTracks(scene){
     s.fragmentShader='varying float intensity;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.a*=intensity;');
   };
   const tracks=new T.InstancedMesh(geo,material,count);
-  tracks.name='Orme';tracks.frustumCulled=false;tracks.count=0;scene.add(tracks);
+  tracks.name=partner?'Orme di Luna':'Orme';tracks.frustumCulled=false;tracks.count=0;scene.add(tracks);
   const lifetime=new Float32Array(count),stamp=new T.Object3D();
-  const ripples=splashes(scene);
+  const ripples=partner?null:splashes(scene);
   let wet=0,index=0,phase=0,gait=trot,lastX,lastZ,lastClip,lastTime;
   function print(x,z,dir,ground){
     if(ground==='water'){
-      wet=3.4; ripples.add(x,z,gait===trot?.56:.78);
+      wet=3.4; ripples?.add(x,z,gait===trot?.56:.78);
       return;
     }
     if(!wet&&(ground==='wood'||ground==='grass'))return;
@@ -64,14 +64,14 @@ export function createTracks(scene){
     index=(index+1)%count;tracks.count=Math.min(count,tracks.count+1);
   }
   return (dt,state)=>{
-    const {x,z,heading,speed,clip}=state;
+    const {x,z,heading,speed,clip,gain=1}=state;
     if(lastX===undefined||state.teleport){
       wet=0;lastX=x;lastZ=z;phase=0;tracks.count=index=0;lastClip=null;
     }
     const dx=x-lastX,dz=z-lastZ,d=Math.hypot(dx,dz);
     lastX=x;lastZ=z;
     wet=Math.max(0,wet-d-dt*.17);
-    if(dt||state.teleport)ripples.update(dt);
+    if(dt||state.teleport)ripples?.update(dt);
     const onGround=!clip&&!state.sniff;
     if(onGround&&d>.0001&&d<1&&speed>=.16){
       gait=speed>2.12?gallop:speed<1.86?trot:gait;
@@ -85,12 +85,12 @@ export function createTracks(scene){
         const px=x-f*dx+off*sx+side*.037*cz,pz=z-f*dz+off*cz-side*.037*sx;
         const ground=surface(px,pz);
         print(px,pz,heading+side*.06,ground);
-        if(accent)footfall(ground,Math.min(1,.32+speed*.19),side);
+        if(accent&&gain>0)footfall(ground,gain*Math.min(1,.32+speed*.19),side);
       }
       phase=next%1;
     }else if(lastClip==='Salta'&&clip==='Salta'&&state.clipTime>=.70&&lastTime<.70){
       const ground=surface(x,z);
-      footfall(ground,1.3,1);
+      if(gain>0)footfall(ground,1.3*gain,1);
       for(const side of [-1,1])print(x+.19*Math.sin(heading)+side*.04*Math.cos(heading),
         z+.19*Math.cos(heading)-side*.04*Math.sin(heading),heading,ground);
     }
