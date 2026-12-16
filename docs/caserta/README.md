@@ -30,7 +30,7 @@ Draw call su mobile emulato: da 66 a 71-77. Pagina pronta: da 1,7 a 2,0 s. I tem
 
 ## Prove di gioco (pilota automatico)
 
-- Corsa: 5 porte su 5, 194-203 s schivando e 216-235 s senza. Una partita su 17 che schivavano si è bloccata su uno spigolo a (-327, -662): le collisioni in quel punto sono identiche a `main`.
+- Corsa: 5 porte su 5, 194-203 s schivando e 216-235 s senza. Due partite su 19 fra quelle che schivavano si sono bloccate dopo la terza porta. Per una ho il punto: lo spigolo di un edificio a (-327, -662), dove le collisioni sono identiche a `main`; per l'altra il punto non è stato registrato.
 - Raccolta: 12 ossi su 12 in 171-176 s. Odori: 5 su 5 in 63-81 s.
 - Corsa con eventi touch simulati: joystick, salto col secondo dito, pausa e ripresa.
 - Da fare: prova su Android fisico.
