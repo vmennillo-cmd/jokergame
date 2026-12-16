@@ -2,9 +2,9 @@
 // I passanti vanno da un marciapiede all'altro tenendo la destra e girano attorno al cane; i ciclisti seguono la rete delle strade;
 // i piccioni si alzano in stormo, si posano più in là o se ne vanno oltre i tetti. Chi entra o esce di scena lo fa dove la camera non vede.
 import * as THREE from '../three.module.min.js';
-import { hash, pick, paint, texture } from './kit.js?v=14';
+import { hash, pick, paint } from './kit.js?v=14';
 import { CENTRES } from './luoghi.js?v=14';
-import { createPeople, createCyclist, pigeonParts } from './figures.js?v=14';
+import { createPeople, createCyclist, createShadows, pigeonParts } from './figures.js?v=14';
 
 const CLOTHES = [0xa84842, 0x35597e, 0xdcd6c6, 0x4b765a, 0xc9963f, 0x675b86, 0x2d3138, 0xbf6f58, 0x8a9aa6], PANTS = [0x2c3442, 0x3f4650, 0x6d5f4d, 0x23262b, 0x56627a, 0x9a8d76];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, m) => Math.max(-m, Math.min(m, v)), move = (v, to, d) => v + clamp(to - v, d);
@@ -48,9 +48,7 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, path
       let ok = true, near = 0, cross = false; for (let k = 0.6; k < d && ok; k += 0.6) { const a = x + dx * k / d, b = y + dy * k / d; ok = room(a, b, 0.35) && (pathDist(a, b) > 1.2 || ++near < 9); cross ||= pathDist(a, b, true) < 1.5; } if (ok) list.push([q, 1 - f, cross]); }
     return st.link[e] = list; }
   const bodies = createPeople(scene, MAXP);
-  const blobMap = texture(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(16,17,24,.62)'); r.addColorStop(0.5, 'rgba(16,17,24,.26)'); r.addColorStop(1, 'rgba(16,17,24,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, { repeat: false });
-  const blob = batch(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), MAXP + 24, new THREE.MeshBasicMaterial({ map: blobMap, transparent: true, depthWrite: false })); blob.receiveShadow = false;
-  const shadow = (x, y, w, l, yaw) => { if (blob.count < blob.instanceMatrix.count) add(blob, m.compose(v.set(x, 0.079, -y), q.setFromEuler(e.set(0, yaw, 0)), s.set(w, 1, l))); };
+  const shades = createShadows(scene, MAXP + 24), shadow = shades.put;
 
   function stroll(p, crowd, dt, J) { // un passo avanti: punta un metro e mezzo più in là sul suo tratto e tiene la destra
     let { st } = p; const left = () => p.e ? st.len - (p.x - st.x) * st.ux - (p.y - st.y) * st.uy : (p.x - st.x) * st.ux + (p.y - st.y) * st.uy;
@@ -129,7 +127,7 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, path
       const rate = clamp(turn * 3.2, 0.5 + r.v / 1.8);
       r.yaw += rate * dt; r.lean += (clamp(r.v * rate / 9.8, 0.3) - r.lean) * Math.min(1, dt * 5); top *= 1 - 0.55 * Math.min(1, Math.abs(turn)); r.v = move(r.v, top, dt * (top < r.v ? brake : 1.5));
       r.x += Math.sin(r.yaw) * r.v * dt; r.y -= Math.cos(r.yaw) * r.v * dt; r.ride(r.v * dt); r.group.position.set(r.x, 0, -r.y); r.group.rotation.set(0, r.yaw, -r.lean);
-      const ed = Math.hypot(r.x - eye.x, r.y - eye.y); r.group.visible = ed < 6 || (ed < FAR && inView(r.x, r.y, ed)); if (r.group.visible) { r.group.updateMatrixWorld(true); for (const o of r.limbs) add(limbs.get(o.geometry), o.matrixWorld); shadow(r.x, r.y, 0.6, 1.7, r.yaw); }
+      const ed = Math.hypot(r.x - eye.x, r.y - eye.y); r.group.visible = ed < 6 || (ed < FAR && inView(r.x, r.y, ed)); if (r.group.visible) { r.group.updateMatrixWorld(true); for (const o of r.limbs) add(limbs.get(o.geometry), o.matrixWorld); shadow(r.x, r.y, 0.7, 2.1, r.yaw); }
       if ((r.tick += dt) > 0.4) { r.tick = 0; if (ed > FAR + 16 || (ed > 40 && ahead < 0 && unseen(r.x, r.y, path[0].c))) { r.path = null; r.group.visible = false; r.wait = 2 + rnd() * 8; } } // esce quando è lontano e non si vede più
     }
   }
@@ -169,13 +167,13 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, path
       if (flap !== null) { part(bird.wing, 0.03, 0.175, 0, 0, flap, b.tint); m.compose(v.set(-0.03, 0.175, 0), q.setFromEuler(e.set(0, 0, -flap)), s.set(-1, 1, 1)).premultiply(root); add(bird.wing, m, b.tint); } else shadow(b.x, b.y, 0.24, 0.36, b.yaw); }
   }
 
-  let last = null; const all = [...limbs.values(), ...(bird ? Object.values(bird) : []), blob], dir = new THREE.Vector3();
+  let last = null; const all = [...limbs.values(), ...(bird ? Object.values(bird) : [])], dir = new THREE.Vector3();
   // agents: chi è in scena adesso, per le prove
   return { agents: () => ({ total: people.length, people: crowd, riders: riders.filter((r) => r.path), birds: birds.filter((b) => b.x < 1e8), hidden }), update(seconds, camera, actor) {
-    const dt = last === null ? 0 : Math.max(0, Math.min(0.05, seconds - last)); last = seconds; bodies.clear(); for (const b of all) b.count = 0;
+    const dt = last === null ? 0 : Math.max(0, Math.min(0.05, seconds - last)); last = seconds; bodies.clear(); shades.clear(); for (const b of all) b.count = 0;
     // senza il terzo argomento Joker è circa 3 m davanti alla camera
     camera.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1; Object.assign(eye, { x: camera.position.x, y: -camera.position.z, z: camera.position.y, fx: dir.x / l, fy: -dir.z / l, top: Math.max(0.08, Math.tan(Math.asin(dir.y) + camera.fov * Math.PI / 360 + 0.04)), cos: Math.cos(Math.min(1.5, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.14)) });
     const J = actor || { x: eye.x + eye.fx * 3, y: eye.y + eye.fy * 3 };
-    walkers(dt, seconds, J); cycle(dt, J); if (NB) flocks(dt, seconds, J); bodies.flush(); all.forEach(flush);
+    walkers(dt, seconds, J); cycle(dt, J); if (NB) flocks(dt, seconds, J); bodies.flush(); shades.flush(); all.forEach(flush);
   } };
 }

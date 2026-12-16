@@ -89,7 +89,7 @@ const ringGeo = new THREE.RingGeometry(0.55, 0.75, 32).rotateX(-Math.PI / 2);
 const bones = [];
 for (let i = 0; i < N; i++) {
   const g = new THREE.Group(), b = new THREE.Mesh(boneGeo, boneMat); b.scale.setScalar(2.4); b.castShadow = true; b.position.y = 0.6;
-  g.add(b, new THREE.Mesh(beamGeo, beamMat), new THREE.Mesh(ringGeo, ringMat)); g.children[2].position.y = 0.03; scene.add(g);
+  g.add(b, new THREE.Mesh(beamGeo, beamMat), new THREE.Mesh(ringGeo, ringMat)); g.children[2].position.y = 0.078; scene.add(g); // sopra la pista (5 cm) e il tracciato (7 cm)
   bones.push({ g, b, x: 0, y: 0, got: false });
 }
 prop('osso', model => {

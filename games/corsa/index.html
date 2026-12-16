@@ -76,7 +76,7 @@ import { createStage, lowEnd } from '../../shared/stage.js?v=12';
 import { createControls,bindTouch } from '../../shared/controls.js?v=14';
 import { createWalker } from '../../shared/walker.js';
 import { buildCity } from '../../shared/city3d.js?v=14';
-import { createCyclist, pigeonParts } from '../../shared/caserta/figures.js?v=14';
+import { createCyclist, createShadows, pigeonParts } from '../../shared/caserta/figures.js?v=14';
 import CITY from '../../shared/city.js';
 import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
@@ -207,6 +207,7 @@ for (const [shirt, frame] of [[0xc94f4f, 0x3f7a57], [0x2f5d8a, 0xd9a441], [0x3f7
   const c = createCyclist(shirt, frame), g = c.group;
   g.visible = false; scene.add(g); bikes.push({ g, ride: c.ride, d: -1, off: 0, x: 0, y: 0, hit: false, wob: 0 });
 }
+const shades = createShadows(scene, bikes.length + cones.length + pigeons.length); // ombre a terra degli ostacoli, visibili anche da lontano
 function spawnBikes(prog, force, dt = 0) {
   for (const b of bikes) {
     if (b.d >= 0 && b.d > prog - 50 && b.d > 0) continue;              // ancora davanti o appena passata
@@ -343,6 +344,11 @@ function step(dt, draw = true) {
     city.drawMap(mctx, px, py, h, (g, toMap) => { g.lineWidth = 2;
       for (const gt of gates) { const [x, y] = toMap(gt.x, gt.y); if (x < -10 || y < -10 || x > g.canvas.width + 10 || y > g.canvas.height + 10) continue;
         g.fillStyle = gt.state === 1 ? '#3f9a57' : gt.state === 2 ? '#c94f4f' : gt === ng ? '#f2c200' : '#fff'; g.strokeStyle = '#22302a'; g.fillRect(x - 7, y - 7, 14, 14); g.strokeRect(x - 7, y - 7, 14, 14); } });
+    shades.clear();
+    for (const b of bikes) if (b.g.visible) shades.put(b.x, b.y, 0.7, 2.1, b.g.rotation.y);
+    for (const c of cones) if (c.g.visible) shades.put(c.x, c.y, 0.38, 0.38);
+    for (const p of pigeons) if (p.g.visible && p.fly < 0) shades.put(p.x, p.y, 0.4, 0.6, p.g.rotation.y);
+    shades.flush();
     city.updateTrees(performance.now()/1000,camera,{x:px,y:py});
     renderer.render(scene, camera);
   }

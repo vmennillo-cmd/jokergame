@@ -1,6 +1,6 @@
 // Persone, ciclisti e piccioni in pochi triangoli. Davanti = +Z, misure in metri, zampe e scarpe a quota zero.
 import * as THREE from '../three.module.min.js';
-import { merge, box, tube, rod, paint } from './kit.js?v=14';
+import { merge, box, tube, rod, paint, texture } from './kit.js?v=14';
 
 const limb = (r0, r1, h, n = 7) => new THREE.CylinderGeometry(r0, r1, h, n).translate(0, -h / 2, 0);
 const THIGH = 0.43, SHIN = 0.41, HIP = 0.9;
@@ -81,6 +81,19 @@ export function createCyclist(shirt = 0x2f5d8a, frame = 0x9b3b32) {
       t.rotation.x = -th; const ky = 0.92 - Math.cos(th) * 0.43, kz = -0.2 + Math.sin(th) * 0.43; k.position.set(s * 0.1, ky, kz); k.rotation.x = -Math.atan2(fz - kz, ky - fy); }
   }
   ride(0); return { group: g, ride, limbs: g.children.filter((o) => o !== upper) };
+}
+
+// Macchie d'ombra a terra sotto ciò che si muove, tutte in un disegno solo: put(est, nord, larghezza, lunghezza, direzione).
+// Servono perché le ombre vere di stage.js coprono soltanto i 4 m attorno a Joker.
+export function createShadows(scene, max) {
+  const map = texture(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(16,17,24,.72)'); r.addColorStop(0.5, 'rgba(16,17,24,.38)'); r.addColorStop(1, 'rgba(16,17,24,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, { repeat: false });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), max); mesh.frustumCulled = false; mesh.name = 'ombre'; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(mesh);
+  const m = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let n = 0;
+  return {
+    clear() { n = 0; },
+    put(x, y, w, l, yaw = 0) { if (n < max) mesh.setMatrixAt(n++, m.compose(v.set(x, 0.079, -y), q.setFromAxisAngle(up, yaw), s.set(w, 1, l))); },
+    flush() { mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; },
+  };
 }
 
 export function pigeonParts() {
