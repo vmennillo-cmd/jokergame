@@ -1,11 +1,12 @@
-import {bindTouch} from '../../shared/controls.js?v=12';
+import {pad} from '../../shared/gamepad.js';
+import {bindTouch} from '../../shared/controls.js?v=14';
 import {prefs,change,volume} from '../../shared/settings.js?v=12';
 import {unlock,silence,bark,landing,breath,whistle} from '../../shared/sound.js?v=13';
 import {makeWorld} from './world.js?v=13';
 import {stops} from './scenery.js?v=12';
 import {clamp,smooth,shore,floorY,outer,trail,PIER} from './terrain.js?v=12';
 import {createAmbience} from './ambience.js?v=12';
-import {runGame} from '../../shared/session.js?v=12';
+import {runGame} from '../../shared/session.js?v=14';
 
 const $=id=>document.getElementById(id);
 const {abs,sin,cos,hypot,atan2,PI}=Math;
@@ -152,13 +153,18 @@ function legal(x,z){
   return true;
 }
 function advance(dt,elapsed){
+  if(pad.rx||pad.ry){
+    manually();
+    state.yaw-=pad.rx*dt*2.7*prefs.sensitivity/100;
+    state.pitch=clamp(state.pitch-pad.ry*dt*1.6*prefs.sensitivity/100,.045,1.04);
+  }
   if(state.clip){
     tickAction(elapsed);
     if(state.clip&&state.clip!=='Salta')return;
   }
   const left=keys.has('KeyA')||keys.has('ArrowLeft'),right=keys.has('KeyD')||keys.has('ArrowRight');
   const up=keys.has('KeyW')||keys.has('ArrowUp'),down=keys.has('KeyS')||keys.has('ArrowDown');
-  const dx=clamp(inp.x+right-left,-1,1),dy=clamp(inp.y+up-down,-1,1);
+  const dx=clamp(inp.x+pad.x+right-left,-1,1),dy=clamp(inp.y+pad.y+up-down,-1,1);
   const magnitude=Math.min(1,hypot(dx,dy));
   if(keys.has('KeyE')||keys.has('KeyQ'))manually();
   state.yaw+=dt*1.95*(keys.has('KeyE')-keys.has('KeyQ'));
@@ -169,7 +175,7 @@ function advance(dt,elapsed){
     const error=atan2(sin(goal-state.heading),cos(goal-state.heading));
     state.heading+=error*(1-Math.exp(-dt*12.3));
     state.turn=clamp(error,-1,1);
-    const fast=running||keys.has('ShiftLeft')||keys.has('ShiftRight');
+    const fast=pad.fast||running||keys.has('ShiftLeft')||keys.has('ShiftRight');
     const traction=.64+.36*smooth(-.065,.07,floorY(state.x,state.z));
     desired=(fast?3.26:1.49)*traction*magnitude*clamp(1.32-abs(error)*.43);
   }else{
@@ -366,7 +372,18 @@ function step(dt,draw=true,elapsed=dt,now){
   world.render(time,framed());
   if(frames++<160&&dt>=.042&&++slow===12)world.adapt(.77);
 }
-const session=runGame({step,controls:{clear},active:()=>playing,restart:start,title:'Lago delle Ginestre',
+function gamepadAction(hit){
+  if(hit(8))return showMap();
+  if(hit(10))behind();
+  if(hit(11))photo();
+  if(hit(3))invite();
+  if(hit(0)||hit(6))sniff();
+  if(hit(1))beginAction(actions[2]);
+  if(hit(2))beginAction(actions[3]);
+  if(hit(14))beginAction(actions[0]);
+  if(hit(15))beginAction(actions[1]);
+}
+const session=runGame({action:gamepadAction,step,controls:{clear},active:()=>playing,restart:start,title:'Lago delle Ginestre',
   onPause(paused){if(paused)silence();if(map.open)map.close();if(clean)photo();ambience.pause(paused)}});
 step(0);
 $('go').disabled=false;$('go').querySelector('span').textContent='Passeggia con Joker';

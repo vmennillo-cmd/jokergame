@@ -37,6 +37,15 @@ L’ingranaggio sulla home e il pulsante Impostazioni in pausa aprono lo stesso 
 
 In Corsa usa Salta o la barra spaziatrice per superare i coni da 22 cm e le pozzanghere. Puoi tenere il joystick premuto. Evita bici e piccioni. Le medaglie e i record di ogni gioco restano sul dispositivo.
 
+## Controller Bluetooth o USB
+
+Collega il controller al dispositivo e apri il gioco su HTTPS o localhost. Premi e rilascia un tasto per farlo riconoscere dal browser. Serve un controller esposto dalla Gamepad API con mappatura standard. Per sbloccare l'audio alcuni browser richiedono anche un tocco sullo schermo.
+
+- Frecce per navigare, A / ✕ per confermare, B / ○ per tornare indietro nelle finestre. Usa sinistra e destra per cambiare i valori nelle impostazioni. Start / Options mette in pausa o riprende.
+- Levetta sinistra per muoverti. In Corsa, Riporto e Caccia agli odori, A / ✕ attiva rispettivamente salto, scatto e fiuto. In Raccolta basta passare sugli ossi. Nella passeggiata urbana A / ✕ riporta sulla pista.
+- Al lago la levetta destra sposta la visuale. RT / R2 per correre, LT / L2 oppure A / ✕ per fiutare, B / ○ per abbaiare, X / □ per saltare e Y / △ per Luna. Freccia sinistra per Pipì, destra per Cacca. Select / View apre la mappa. Premi la levetta sinistra per centrare la vista e la destra per nascondere o mostrare i comandi.
+- Zona morta radiale del 15%. Scollegando il controller attivo durante una partita il gioco si mette in pausa.
+
 ## Passeggiata al Lago delle Ginestre
 
 Un paesaggio originale ispirato agli Appennini. Il percorso storico resta raggiungibile da Vai a Caserta. La versione per il browser richiede WebGL 2. Le texture fotografiche e il cielo sono risorse CC0 di Poly Haven. Gli autori e le fonti sono elencati in games/passeggiata/maps/CREDITS.txt.
