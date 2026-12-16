@@ -52,7 +52,7 @@ import * as THREE from '../../shared/three.module.min.js';
 import { prop } from '../../shared/props.js';
 import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=12';
-import { createControls } from '../../shared/controls.js?v=14';
+import { createControls, bindTouch } from '../../shared/controls.js?v=14';
 import { createWalker } from '../../shared/walker.js';
 import { buildCity } from '../../shared/city3d.js?v=14';
 import CITY from '../../shared/city.js';
@@ -138,7 +138,7 @@ function finish(late) {
   $('best').textContent = (rec ? 'Nuovo record! ' : 'Record: ' + clock(best) + ' · ') + km; $('end').hidden = false; $('again').focus();
 }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
-$('back').addEventListener('click', () => { let best = 1e9, bi = 0; R.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
+bindTouch($('back'), () => { let best = 1e9, bi = 0; R.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
   const a = R[bi], b = R[Math.min(bi + 1, R.length - 1)]; px = a[0]; py = a[1]; walk.face(b !== a ? Math.atan2(b[0] - a[0], -(b[1] - a[1])) : walk.heading); });
 function nearest() { let best = null, bd = 1e9; for (const o of bones) if (!o.got) { const d = Math.hypot(o.x - px, o.y - py); if (d < bd) { bd = d; best = o; } } return best && { o: best, d: bd }; }
 

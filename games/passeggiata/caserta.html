@@ -39,7 +39,7 @@
 <script type="module">
 import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=12';
-import { createControls } from '../../shared/controls.js?v=14';
+import { createControls, bindTouch } from '../../shared/controls.js?v=14';
 import { createWalker } from '../../shared/walker.js';
 import { buildCity } from '../../shared/city3d.js?v=14';
 import CITY from '../../shared/city.js';
@@ -70,7 +70,7 @@ function start(){
   playing=true;$('start').hidden=true;
 }
 $('go').addEventListener('click',start);
-$('back').addEventListener('click', () => { let best = 1e9, bi = 0; CITY.route.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
+bindTouch($('back'), () => { let best = 1e9, bi = 0; CITY.route.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
   const a = CITY.route[bi], b = CITY.route[Math.min(bi + 1, CITY.route.length - 1)]; px = a[0]; py = a[1]; walk.face(b !== a ? Math.atan2(b[0] - a[0], -(b[1] - a[1])) : walk.heading); });
 
 function step(dt, draw = true) {

@@ -267,7 +267,7 @@ function finish(late) {
 }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
 // rimette Joker sulla pista dove era arrivato, non più avanti
-$('back').addEventListener('click', () => { const [x, y, ux, uy] = routeAt(prog); px = x; py = y; walk.face(heading(ux, uy)); });
+bindTouch($('back'), () => { const [x, y, ux, uy] = routeAt(prog); px = x; py = y; walk.face(heading(ux, uy)); });
 function bump(kind) { if (!running) return; const [p, s, txt] = HIT[kind]; time += p; hitPen += p; hits++; kinds[kind] = (kinds[kind] || 0) + 1; stun = s; walk.speed = 0; say(txt); }
 
 function step(dt, draw = true) {
