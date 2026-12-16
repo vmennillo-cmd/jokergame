@@ -53,14 +53,16 @@ export function buildCity(scene, CITY, options = {}) {
       }
       g.putImageData(pixels,0,0);
     });
+    // in ordine inverso, e suolo e lastre dopo le strade: la scheda grafica scarta subito ciò che sta sotto
+    for (const [list, n] of [[P, 9], [C, 9]]) { const copy = list.slice(); for (let i = 0; i < copy.length; i += n) for (let k = 0; k < n; k++) list[copy.length - n - i + k] = copy[i + k]; }
     const uv=new Float32Array(P.length*2/3);
     for(let i=0,j=0;i<P.length;i+=3){uv[j++]=P[i]/5;uv[j++]=P[i+2]/5}
-    addMesh(P, C, uv, new THREE.MeshStandardMaterial({ color:new THREE.Color(1.33,1.33,1.33),map:grain,vertexColors:true,roughness:1 }),true);
+    addMesh(P, C, uv, new THREE.MeshStandardMaterial({ color:new THREE.Color(1.33,1.33,1.33),map:grain,vertexColors:true,roughness:1 }),true).renderOrder = 1;
     const slabs = texture(256, 256, (g) => { g.fillStyle = '#8f8a80'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const x = (c * 64 + (r % 2) * 32) % 256, s = 214 + Math.floor(hash(r, c + 5) * 34); for (const X of [x, x - 256]) { g.fillStyle = `rgb(${s},${s - 3},${s - 9})`; g.fillRect(X + 1.5, r * 64 + 1.5, 61, 61); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X + 1.5, r * 64 + 1.5, 61, 2); } }
       for (let i = 0; i < 2600; i++) { g.fillStyle = hash(i, 3) < 0.6 ? 'rgba(60,54,46,.13)' : 'rgba(255,255,255,.22)'; g.fillRect(hash(i, 1) * 256, hash(i, 2) * 256, 1.6, 1.6); } }, { anisotropy: 8 });
     // piazzali e cortili: stessa pietra, a passo più largo
     const yard = slabs.clone(); yard.repeat.set(5000 / 2.6, 5000 / 2.6); ground.material.map = yard; ground.material.color.setHex(0xc9c1b0);
-    addMesh(SP, SC, SV, new THREE.MeshStandardMaterial({ vertexColors: true, map: slabs, roughness: 1 }), true);
+    addMesh(SP, SC, SV, new THREE.MeshStandardMaterial({ vertexColors: true, map: slabs, roughness: 1 }), true).renderOrder = 2; ground.renderOrder = 3;
   }
   const CELL = 30, bGrid = new Map(), rGrid = new Map(), cGrid = new Map(), rAll = new Map(), oGrid = new Map(), tGrid = new Map();
   const key = (cx, cy) => cx * 4096 + cy;

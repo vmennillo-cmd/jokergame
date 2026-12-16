@@ -88,8 +88,8 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
   pool.kind('portale', merge([[new THREE.ExtrudeGeometry(ring, { depth: 0.16, bevelEnabled: false, curveSegments: 8 }), 0xcfc4ae], [box(0.24, 0.36, 0.24, 0, 2.74, 0.12), 0xdbd1bd], [box(1.9, 0.1, 0.42, 0, 0.05, 0.2), 0xaaa497], [box(0.24, 0.5, 0.22, -0.76, 0.25, 0.11), 0xb9b09e], [box(0.24, 0.5, 0.22, 0.76, 0.25, 0.11), 0xb9b09e]]), paint());
   // tenda inclinata con mantovana; le righe chiare sono spicchi di un altro colore
   const cloth = []; for (let k = 0; k < 8; k++) { const x0 = -1.4 + k * 0.35, x1 = x0 + 0.35, g = new THREE.BufferGeometry(), P = []; for (const [a, b] of [[[2.92, 0.04], [2.5, 1.05]], [[2.5, 1.05], [2.3, 1.05]]]) P.push(x0, a[0], a[1], x0, b[0], b[1], x1, b[0], b[1], x0, a[0], a[1], x1, b[0], b[1], x1, a[0], a[1]); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); cloth.push([g, k % 2 ? 0xffffff : 0xd9d3c6]); }
+  for (const x of [-1.36, 1.36]) cloth.push([rod([x, 2.4, 0.04], [x, 2.5, 1.04], 0.018, 5), 0x85898c]); // bracci
   pool.kind('tenda', merge(cloth), paint({ side: THREE.DoubleSide }));
-  pool.kind('bracci', merge([[rod([-1.36, 2.4, 0.04], [-1.36, 2.5, 1.04], 0.018, 5), 0x55595c], [rod([1.36, 2.4, 0.04], [1.36, 2.5, 1.04], 0.018, 5), 0x55595c]]), paint());
   pool.kind('lanterna', merge([[box(0.05, 0.05, 0.36, 0, 2.62, 0.18), 0x2b2d2f], [box(0.18, 0.26, 0.18, 0, 2.45, 0.36), 0xf3e2b0], [box(0.24, 0.05, 0.24, 0, 2.6, 0.36), 0x2b2d2f], [box(0.2, 0.04, 0.2, 0, 2.31, 0.36), 0x2b2d2f]]), paint());
   pool.kind('pluviale', merge([[rod([0, 0.1, 0.09], [0, 1, 0.09], 0.05, 6), 0x8d7a68]]), paint());
   pool.kind('clima', merge([[box(0.78, 0.54, 0.28, 0, 0, 0.2), 0xe6e4dd], [new THREE.CylinderGeometry(0.2, 0.2, 0.02, 12).rotateX(Math.PI / 2).translate(-0.12, 0, 0.35), 0x6f7375]]), paint());
@@ -126,7 +126,7 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
         if (own) shopfront(own, put, s, len);
         else if (kind === 'door') { put('portale', s, 0, 0, gk, 1, 1); if (r < 0.35) put('lanterna', s + 1.15 * gk, 0, 0); if (r > 0.72) { put('vaso', s - 1.12 * gk, 0, 0.26); put('vaso', s + 1.12 * gk, 0, 0.26); } }
         else if (kind === 'window' || kind === 'shutter') { if (kind === 'window') put('zoccolo', s, 0, 0, bw); else { put('zoccolo', s - bw * 0.455, 0, 0, bw * 0.09); put('zoccolo', s + bw * 0.455, 0, 0, bw * 0.09); } }
-        else if (r < 0.5 && !b.sign?.(a[0] + ux * s, a[1] + uy * s)) { const cc = pick(CLOTH, hash(bi, 23)); put('tenda', s, 0, 0, gk * 0.88, 1, 1, cc); put('bracci', s, 0, 0, gk * 0.88, 1, 1); }
+        else if (r < 0.5 && !b.sign?.(a[0] + ux * s, a[1] + uy * s)) { const cc = pick(CLOTH, hash(bi, 23)); put('tenda', s, 0, 0, gk * 0.88, 1, 1, cc); }
         for (let f = 0; f < levels; f++) { const y = hg + f * lh, rr = hash(bi * 17 + i, k * 9 + f);
           if (st.balcony && !station) { const w = ((st.wide ? 132 : 74) + 80) / 256 * bw; put('balcone', s, y + 0.35, 0, w, 1, 1); put('ringhiera', s, y + 0.38, 0, w, 1, 1); if (rr < 0.28) { put('vaso', s - w * 0.33, y + 0.42, 0.62, 0.9); if (rr < 0.12) put('vaso', s + w * 0.3, y + 0.42, 0.6, 0.8); } }
           else if (rr > 0.9) put('clima', s + bw * 0.36, y + 0.55, 0); } }

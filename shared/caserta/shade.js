@@ -29,9 +29,9 @@ export function createShade(scene, { buildings, roads, trees, cars, radius, smal
   }
   let ready = false;
   return { update(camera) {
-    const x = camera.position.x, y = -camera.position.z, cx = Math.floor(x / SIZE), cy = Math.floor(y / SIZE), n = Math.ceil(radius / SIZE), want = [];
-    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const id = (cx + i) * 4096 + cy + j, d = Math.hypot((cx + i + 0.5) * SIZE - x, (cy + j + 0.5) * SIZE - y); if (d < radius + SIZE * 0.6 && !tiles.has(id)) want.push([d, id, cx + i, cy + j]); }
+    const x = camera.position.x, y = -camera.position.z, cx = Math.floor(x / SIZE), cy = Math.floor(y / SIZE), n = Math.ceil(radius / SIZE), want = [], SEEN = radius + SIZE * 0.6;
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const id = (cx + i) * 4096 + cy + j, d = Math.hypot((cx + i + 0.5) * SIZE - x, (cy + j + 0.5) * SIZE - y); if (d < SEEN && !tiles.has(id)) want.push([d, id, cx + i, cy + j]); }
     want.sort((a, b) => a[0] - b[0]); for (const w of ready ? want.slice(0, 1) : want) tiles.set(w[1], draw(w[2], w[3])); ready = true;
-    for (const [id, m] of tiles) if (Math.hypot(m.position.x - x, -m.position.z - y) > radius + SIZE * 2.5) { scene.remove(m); m.material.map.dispose(); m.material.dispose(); tiles.delete(id); }
+    for (const [id, m] of tiles) { const d = Math.hypot(m.position.x - x, -m.position.z - y); m.visible = d < SEEN; if (d > radius + SIZE * 2.5) { scene.remove(m); m.material.map.dispose(); m.material.dispose(); tiles.delete(id); } } // oltre SEEN la tessera è già nella nebbia: resta pronta ma non si disegna
   } };
 }

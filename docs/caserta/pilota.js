@@ -67,18 +67,21 @@ export function odori(n = 10, { seme = 1000 } = {}) {
 }
 
 // Passanti, ciclisti e piccioni: segue la pista con una camera alle spalle di Joker, senza disegnare, e conta ciò che non deve succedere.
-// Va bene da qualunque pagina, anche dal menu: costruisce una città a parte.
-export async function vita({ secondi = 240, passo = 1 / 30, velocita = 4, da = 0 } = {}) {
+// Va bene da qualunque pagina, anche dal menu: costruisce una città a parte. ogni(t, chi è in scena, Joker) viene chiamata a ogni fotogramma.
+export async function vita({ secondi = 240, passo = 1 / 30, velocita = 4, da = 0, ogni } = {}) {
   const THREE = await import('/shared/three.module.min.js'), { buildCity } = await import('/shared/city3d.js?v=14'), CITY = (await import('/shared/city.js')).default;
-  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 90, 420); const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 600), city = buildCity(scene, CITY), R = CITY.route;
+  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 90, 420); const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? 62 : 48, innerWidth / innerHeight, 0.1, 600), city = buildCity(scene, CITY), R = CITY.route.slice();
+  // come nei giochi: via i tre vicoli ciechi del tracciato, dove Joker si girerebbe di colpo
+  for (let i = 1; i < R.length - 1;) { const [a, b, c] = [R[i - 1], R[i], R[i + 1]], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1]; if (ux * vx + uy * vy < -0.5 * Math.hypot(ux, uy) * Math.hypot(vx, vy)) { R.splice(i, 1); i = Math.max(1, i - 1); } else i++; }
   const cum = [0]; for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]));
   const at = (d) => { let i = 1; while (i < R.length - 1 && cum[i] < d) i++; const a = R[i - 1], b = R[i], t = Math.min(1, (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
-  const n = { fotogrammi: 0, passantiInVista: 0, conCiclistaVicino: 0, ciclistiDiversi: 0, apparsi: [], spariti: [], salti: [], urti: [], addosso: [], sovrapposti: 0, msMedio: 0 }, was = new Map(); let yaw = null, seen = new Set(), on = new Set(), ms = 0;
+  const n = { fotogrammi: 0, passantiInVista: 0, conCiclistaVicino: 0, ciclistiDiversi: 0, apparsi: [], spariti: [], salti: [], urti: [], addosso: [], sovrapposti: 0, conPiccioni: 0, voliVicini: 0, piccioniApparsi: [], msMedio: 0 }, was = new Map(), wings = new Map(), P = new THREE.Vector3();
+  const framed = (x, y, z) => { P.set(x, z + 0.12, -y).project(camera); return Math.abs(P.x) < 1 && Math.abs(P.y) < 1 && P.z < 1; }; let yaw = null, seen = new Set(), on = new Set(), ms = 0;
   for (let t = 0; t < secondi; t += passo) {
     const d = Math.min(cum.at(-1) - 10, da + t * velocita), [x, y] = at(d), [a, b] = at(d + 8), want = Math.atan2(a - x, b - y); yaw = yaw === null ? want : yaw + Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * Math.min(1, passo * 2.2);
     camera.position.set(x - Math.sin(yaw) * 3.05, 1.57, -(y - Math.cos(yaw) * 3.05)); camera.lookAt(x + Math.sin(yaw) * 1.3, 0.39, -(y + Math.cos(yaw) * 1.3)); camera.updateMatrixWorld();
     const t0 = performance.now(); city.updateTrees(t, camera, { x, y }); const took = performance.now() - t0; ms += took; if (t > 1) n.msMassimo = round(Math.max(n.msMassimo || 0, took), 1); n.fotogrammi++; n.passanti = city.agents().total; n.massimoVicini = Math.max(n.massimoVicini || 0, city.agents().people.length);
-    const { people, riders, hidden } = city.agents(), now = new Map(), far = (q) => Math.hypot(q.x - camera.position.x, q.y + camera.position.z); let vicino = false, vis = 0;
+    ogni?.(t, city.agents(), { x, y }); const { people, riders, birds, hidden } = city.agents(), now = new Map(), far = (q) => Math.hypot(q.x - camera.position.x, q.y + camera.position.z); let vicino = false, vis = 0;
     for (const [list, kind, top] of [[people, 'passante', 1.6], [riders, 'ciclista', 5.2]]) for (const q of list) {
       now.set(q, [q.x, q.y, kind]); const old = was.get(q), e = far(q);
       if (old) { const j = Math.hypot(q.x - old[0], q.y - old[1]); if (j > top * passo * 1.05 + 1e-3) n.salti.push([kind, round(t), round(j, 2)]); } else if (t > 1 && e < scene.fog.far - 1 && !hidden(q.x, q.y)) n.apparsi.push([kind, round(t), round(e)]);
@@ -86,8 +89,12 @@ export async function vita({ secondi = 240, passo = 1 / 30, velocita = 4, da = 0
       const j = Math.hypot(q.x - x, q.y - y); if (j < 0.6 && !on.has(q)) { on.add(q); n.addosso.push([kind, round(t), round(j, 2)]); } else if (j > 2) on.delete(q);
       if (city.blocked(q.x, q.y)) n.urti.push([kind, round(t), round(q.x), round(q.y), round(e)]); }
     for (const [q, [X, Y, kind]] of was) if (!now.has(q) && Math.hypot(X - camera.position.x, Y + camera.position.z) < scene.fog.far - 1 && !hidden(X, Y)) n.spariti.push([kind, round(t), round(Math.hypot(X - camera.position.x, Y + camera.position.z))]);
+    // piccioni: in vista entro 30 m, voli partiti vicino a Joker, e comparse o sparizioni dentro l'inquadratura
+    let pigeon = false; for (const b of birds) if (framed(b.x, b.y, b.z) && !hidden(b.x, b.y) && far(b) < 30) { pigeon = true; break; } if (pigeon) n.conPiccioni++;
+    for (const b of birds) { const o = wings.get(b); if (o ? Math.hypot(b.x - o[0], b.y - o[1], b.z - o[2]) > 13 * passo + 0.02 : t > 1) if ((framed(b.x, b.y, b.z) && !hidden(b.x, b.y)) || (o && framed(...o) && !hidden(o[0], o[1]))) n.piccioniApparsi.push([round(t), round(far(b)), b.kind]); if (o && o[3] < 0 && b.fly >= 0 && Math.hypot(b.x - x, b.y - y) < 8) n.voliVicini++; }
+    for (const [b, o] of wings) if (!birds.includes(b) && framed(...o) && !hidden(o[0], o[1])) n.piccioniApparsi.push([round(t), 'sparito']); wings.clear(); for (const b of birds) wings.set(b, [b.x, b.y, b.z, b.fly]);
     for (let i = 0; i < people.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(people[i].x - people[j].x, people[i].y - people[j].y) < 0.35) n.sovrapposti++;
     n.massimoInVista = Math.max(n.massimoInVista || 0, vis); if (vicino) n.conCiclistaVicino++; was.clear(); for (const [q, v] of now) was.set(q, v);
   }
-  n.passantiInVista = round(n.passantiInVista / n.fotogrammi); n.conCiclistaVicino = Math.round(100 * n.conCiclistaVicino / n.fotogrammi) + '%'; n.ciclistiDiversi = seen.size; n.msMedio = round(ms / n.fotogrammi, 2); return n;
+  n.passantiInVista = round(n.passantiInVista / n.fotogrammi); n.conCiclistaVicino = Math.round(100 * n.conCiclistaVicino / n.fotogrammi) + '%'; n.conPiccioni = Math.round(100 * n.conPiccioni / n.fotogrammi) + '%'; n.ciclistiDiversi = seen.size; n.msMedio = round(ms / n.fotogrammi, 2); return n;
 }
