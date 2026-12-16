@@ -1,3 +1,4 @@
+import {pad} from './gamepad.js';
 import {prefs} from './settings.js?v=12';
 // Comandi comuni: joystick che compare dove si tocca, frecce/WASD.
 // inp è il joystick (x a destra, y in avanti, -1..1): il pilota automatico lo scrive direttamente.
@@ -13,7 +14,7 @@ export function createControls(canvas, stick, knob) {
   addEventListener('keydown', (e) => { if(document.querySelector('dialog[open]'))return; keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.code));
   const K = (...c) => c.some((k) => keys.has(k));
   // joystick + tastiera
-  const read = () => [inp.x + (K('ArrowRight', 'KeyD') ? 1 : 0) - (K('ArrowLeft', 'KeyA') ? 1 : 0), inp.y + (K('ArrowUp', 'KeyW') ? 1 : 0) - (K('ArrowDown', 'KeyS') ? 1 : 0)];
+  const read = () => [inp.x + pad.x + (K('ArrowRight', 'KeyD') ? 1 : 0) - (K('ArrowLeft', 'KeyA') ? 1 : 0), inp.y + pad.y + (K('ArrowUp', 'KeyW') ? 1 : 0) - (K('ArrowDown', 'KeyS') ? 1 : 0)];
   function clear(){
     keys.clear();
     const id=sid;sid=null;inp.x=inp.y=0;stick.style.display='none';

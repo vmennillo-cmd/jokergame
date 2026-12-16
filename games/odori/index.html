@@ -62,7 +62,7 @@ import * as THREE from '../../shared/three.module.min.js';
 import { prop } from '../../shared/props.js';
 import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=12';
-import { createControls,bindTouch } from '../../shared/controls.js?v=12';
+import { createControls,bindTouch } from '../../shared/controls.js?v=14';
 import { createWalker } from '../../shared/walker.js';
 import { buildCity } from '../../shared/city3d.js?v=11';
 import CITY from '../../shared/city.js';
@@ -260,8 +260,8 @@ function step(dt, draw = true) {
   }
 }
 pickSources(); setSource(0); walk.face(startH);
-import { runGame } from '../../shared/session.js?v=12';
-const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Caccia agli odori'});
+import { runGame } from '../../shared/session.js?v=14';
+const session=runGame({action(hit){if(hit(0)||hit(6))doSniff()},step,controls:ctl,active:()=>playing,restart:start,title:'Caccia agli odori'});
 window.__g = { step, inp: ctl.inp, start, blocked: city.blocked, cell: (x, y) => { const c = cellOf(x, y); return c < 0 ? null : [walkable[c], field[c]]; }, tp: (x, y) => { px = x; py = y; }, sniff: doSniff, hint: () => hint(px, py), src: () => src && { x: src.x, y: src.y },
   st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, got, time, playing, sniffs, hintT, cool, street: street.textContent }) };
 </script>

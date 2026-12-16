@@ -1,8 +1,9 @@
+import {controller} from './gamepad.js';
 import {settings} from './settings.js?v=12';
 import {chime} from './sound.js?v=12';
 // Un solo ciclo per animazione e logica. Durante la pausa non scorre il tempo
 // di gioco, nemmeno se la pagina resta in background a lungo.
-export function runGame({step, controls, active, restart, title, onPause}) {
+export function runGame({step, controls, active, restart, title, onPause, action}) {
   const button=document.createElement('button');
   button.id='pauseGame';
   button.hidden=true;
@@ -53,7 +54,9 @@ export function runGame({step, controls, active, restart, title, onPause}) {
   addEventListener('blur',pause);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   addEventListener('pagehide',pause);
+  const poll=controller({active,pause,resume,action});
   function frame(now){
+    poll();
     const elapsed=Math.max(0,(now-last)/1000);
     last=now;
     if(!paused&&!document.hidden)step(Math.min(.05,elapsed),true,elapsed,now);
