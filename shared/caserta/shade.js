@@ -7,7 +7,7 @@ const SIZE = 48, SX = -0.367, SY = 0.267;             // scostamento dell'ombra 
 export function createShade(scene, { buildings, roads, trees, cars, walls, radius, small }) {
   const px = small ? 256 : 512, k = px / SIZE, tiles = new Map(), geo = new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2);
   function draw(tx, ty) {
-    const x0 = tx * SIZE, y1 = (ty + 1) * SIZE, c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'), X = (x) => (x - x0) * k, Y = (y) => (y1 - y) * k, b4 = [x0 - 12, ty * SIZE - 12, x0 + SIZE + 12, y1 + 12];
+    const x0 = tx * SIZE, y1 = (ty + 1) * SIZE, c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d', { willReadFrequently: true }), X = (x) => (x - x0) * k, Y = (y) => (y1 - y) * k, b4 = [x0 - 12, ty * SIZE - 12, x0 + SIZE + 12, y1 + 12];
     const bl = buildings(...b4), tr = trees(...b4), ca = cars(...b4), wa = walls(...b4), rd = roads(...b4), path = (p, ox = 0, oy = 0) => { p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](X(q[0] + ox), Y(q[1] + oy))); g.closePath(); };
     g.fillStyle = '#1b2233'; g.lineJoin = 'round';
     for (const b of bl) { const ox = SX * b.height, oy = SY * b.height, p = b.p; g.beginPath(); path(p, ox, oy); g.fill();

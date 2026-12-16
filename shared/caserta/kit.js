@@ -5,8 +5,9 @@ import * as THREE from '../three.module.min.js';
 export const hash = (a, b) => { const h = Math.imul(a * 73856093 ^ b * 19349663, 2654435761) >>> 0; return (h % 10007) / 10007; };
 export const pick = (list, v) => list[Math.min(list.length - 1, Math.floor(v * list.length))];
 
+// willReadFrequently tiene il disegno in memoria: passarlo alla scheda grafica costa meno, e nascono texture anche durante il gioco
 export function texture(w, h, draw, { repeat = true, anisotropy = 4 } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d', { willReadFrequently: true }));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
@@ -47,8 +48,10 @@ export function createPool(scene, radius) {
       l.push(x, y, z, ry, sx, sy, sz, color);
     },
     seal() {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const { cells } of kinds.values()) for (const id of cells.keys()) { const cx = Math.floor(id / 4096), cy = id % 4096; x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy); }
+      const W = y1 - y0 + 1 + 2 * reach, count = new Int32Array((x1 - x0 + 1 + 2 * reach) * W), at = (id) => (Math.floor(id / 4096) - x0 + reach) * W + id % 4096 - y0 + reach, round = near.map(([i, j]) => i * W + j); // quante istanze per cella, con un margine largo quanto la ricerca
       for (const [name, k] of kinds) {
-        let max = 0; for (const id of k.cells.keys()) { const cx = Math.floor(id / 4096), cy = id % 4096; let n = 0; for (const [i, j] of near) n += k.cells.get((cx + i) * 4096 + cy + j)?.length || 0; max = Math.max(max, n); }
+        let max = 0; count.fill(0); for (const [id, l] of k.cells) count[at(id)] = l.length; for (const id of k.cells.keys()) { const o = at(id); let n = 0; for (const r of round) n += count[o + r]; max = Math.max(max, n); }
         if (!max) continue;
         // margine: il centro della ricerca può cadere in una cella vuota
         const cap = Math.ceil(max / N * 1.25) + 8, mesh = k.mesh = new THREE.InstancedMesh(k.geo, k.mat, cap);

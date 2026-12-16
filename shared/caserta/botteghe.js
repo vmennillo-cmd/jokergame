@@ -17,14 +17,14 @@ export function markShops(CITY, segDist) {
 export function shopKinds(pool) {
   for (const s of SHOPS) {
     pool.kind('vetrina-' + s.name, new THREE.PlaneGeometry(3, 2.4).translate(0, 1.2, 0.035), new THREE.MeshLambertMaterial({ map: texture(480, 384, (g) => front(g, s), { repeat: false, anisotropy: 8 }) }));
-    const face = new THREE.MeshBasicMaterial({ visible: false }); // finché il file non arriva resta il cassonetto
+    const face = new THREE.MeshBasicMaterial({ visible: false, transparent: true }); // finché il file non arriva resta il cassonetto
     new THREE.TextureLoader().load(new URL(`../../assets/insegne/${s.name}.png`, import.meta.url).href, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; face.map = t; face.visible = true; face.needsUpdate = true; });
     pool.kind('insegna-' + s.name, new THREE.PlaneGeometry(...SIGN).translate(0, 2.84, 0.175), face);
   }
   // legno e pietra in rilievo: montanti, traversa, davanzale e soglia
   pool.kind('telaio', merge([...[-1.5, 0.5, 1.5].map((x) => [box(x === 0.5 ? 0.08 : 0.16, 2.4, 0.1, x, 1.2, 0.05), 0xffffff]), [box(3.16, 0.1, 0.12, 0, 2.37, 0.06), 0xffffff], [box(1.95, 0.36, 0.09, -0.48, 0.2, 0.045), 0xe9e9e9], [box(2.02, 0.06, 0.2, -0.48, 0.42, 0.1), 0xffffff]]), paint());
-  pool.kind('soglia', box(1, 0.05, 0.4, 0, 0.025, 0.2), new THREE.MeshLambertMaterial({ color: 0xb9b3a6 }));
-  pool.kind('cassonetto', box(SIGN[0] + 0.06, SIGN[1] + 0.06, 0.12, 0, 2.84, 0.11), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  pool.kind('soglia', merge([[box(1, 0.05, 0.4, 0, 0.025, 0.2), 0xb9b3a6]]), paint());
+  pool.kind('cassonetto', merge([[box(SIGN[0] + 0.06, SIGN[1] + 0.06, 0.12, 0, 2.84, 0.11), 0xffffff]]), paint());
 }
 // put(nome, posto lungo il muro, quota, distanza dal muro, scala x, y, z, colore) è quello di facades.js; len = lunghezza del muro
 export function shopfront(shop, put, at, len) {

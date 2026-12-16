@@ -87,7 +87,7 @@ export function createCyclist(shirt = 0x2f5d8a, frame = 0x9b3b32) {
 // Servono perché le ombre vere di stage.js coprono soltanto i 4 m attorno a Joker.
 export function createShadows(scene, max) {
   const map = texture(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(16,17,24,.72)'); r.addColorStop(0.5, 'rgba(16,17,24,.38)'); r.addColorStop(1, 'rgba(16,17,24,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, { repeat: false });
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), max); mesh.frustumCulled = false; mesh.name = 'ombre'; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(mesh);
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }), max); mesh.frustumCulled = false; mesh.name = 'ombre'; mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); /* stesso shader delle insegne */ mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(mesh);
   const m = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let n = 0;
   return {
     clear() { n = 0; },

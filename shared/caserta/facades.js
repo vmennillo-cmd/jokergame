@@ -67,7 +67,7 @@ function window0(g, i) { g.fillStyle = '#e6dfd0'; g.fillRect(74, 62, 108, 124); 
 function shutter(g) { g.fillStyle = '#6d7175'; g.fillRect(24, 56, 208, 200); const q = g.createLinearGradient(0, 62, 0, 256); q.addColorStop(0, '#7f858a'); q.addColorStop(1, '#a0a5a8'); g.fillStyle = q; g.fillRect(31, 62, 194, 194); for (let y = 64; y < 256; y += 8) { g.fillStyle = 'rgba(0,0,0,.24)'; g.fillRect(31, y, 194, 2); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(31, y + 2, 194, 1.5); } g.fillStyle = '#44484b'; g.fillRect(112, 240, 32, 7); }
 
 // Ogni edificio: pareti rivolte fuori (una sola faccia), tetto, e i volumi sulle facciate che danno sulla strada.
-export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, pathDist, small }) {
+export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, nearWall, pathDist, small }) {
   const K = small ? 1 : 2, opts = { anisotropy: small ? 4 : 8 };
   const floors = FLOORS.map((st, i) => texture(512 * K, 512 * K, (g) => { g.scale(K, K); plaster(g, 512, 512, i * 11); for (let v = 0; v < 4; v++) { g.save(); g.translate((v % 2) * 256, v > 1 ? 256 : 0); bay(g, st, v); g.restore(); } }, opts));
   const grounds = GROUNDS.map((pair, i) => texture(512 * K, 256 * K, (g) => { g.scale(K, K); plaster(g, 512, 256, 70 + i * 13); g.strokeStyle = 'rgba(80,66,48,.2)'; g.lineWidth = 2; for (let y = 40; y < 225; y += 37) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
@@ -80,16 +80,16 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
   const rail = new THREE.BufferGeometry(); { const P = [], U = [], N = [], q = (a, b) => { const nx = b[1] - a[1], nz = a[0] - b[0], l = Math.hypot(nx, nz); for (const [p, u, v] of [[a, 0, 0], [b, 1, 0], [b, 1, 1], [a, 0, 0], [b, 1, 1], [a, 0, 1]]) { P.push(p[0], 0.08 + v * 0.95, p[1]); U.push(u, v); N.push(-nx / l, 0, -nz / l); } };
     q([-0.5, 0.82], [0.5, 0.82]); q([-0.5, 0], [-0.5, 0.82]); q([0.5, 0.82], [0.5, 0]); rail.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rail.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); rail.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); }
   pool.kind('balcone', merge([[box(1, 0.13, 0.9, 0, 0, 0.45), 0xd8d1c1], [box(0.94, 0.07, 0.8, 0, -0.1, 0.4), 0xb9b1a0], [box(0.06, 0.28, 0.6, -0.36, -0.24, 0.3), 0xc2baa9], [box(0.06, 0.28, 0.6, 0.36, -0.24, 0.3), 0xc2baa9]]), paint());
-  pool.kind('ringhiera', rail, new THREE.MeshLambertMaterial({ map: bars, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 2);
+  pool.kind('ringhiera', rail, new THREE.MeshLambertMaterial({ map: bars, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), 2);
   pool.kind('cornice', merge([[box(1, 0.12, 0.42, 0, -0.06, 0.2), 0xffffff], [box(1, 0.14, 0.28, 0, -0.19, 0.14), 0xe2dccf], [box(1, 0.1, 0.14, 0, -0.31, 0.07), 0xcfc8b8]]), paint());
   pool.kind('fascia', merge([[box(1, 0.09, 0.14, 0, 0, 0.07), 0xf1ebde], [box(1, 0.07, 0.08, 0, -0.08, 0.04), 0xcfc7b7]]), paint());
   pool.kind('zoccolo', merge([[box(1, 0.42, 0.06, 0, 0.21, 0.03), 0xa39d91], [box(1, 0.04, 0.085, 0, 0.44, 0.0425), 0xbdb7aa]]), paint());
   const ring = new THREE.Shape(); ring.moveTo(-0.85, 0); ring.lineTo(-0.85, 1.95); ring.absarc(0, 1.95, 0.85, Math.PI, 0, true); ring.lineTo(0.85, 0); ring.lineTo(0.66, 0); ring.lineTo(0.66, 1.93); ring.absarc(0, 1.93, 0.66, 0, Math.PI, false); ring.lineTo(-0.66, 0);
   pool.kind('portale', merge([[new THREE.ExtrudeGeometry(ring, { depth: 0.16, bevelEnabled: false, curveSegments: 8 }), 0xcfc4ae], [box(0.24, 0.36, 0.24, 0, 2.74, 0.12), 0xdbd1bd], [box(1.9, 0.1, 0.42, 0, 0.05, 0.2), 0xaaa497], [box(0.24, 0.5, 0.22, -0.76, 0.25, 0.11), 0xb9b09e], [box(0.24, 0.5, 0.22, 0.76, 0.25, 0.11), 0xb9b09e]]), paint());
-  // tenda inclinata con mantovana; le righe chiare sono spicchi di un altro colore
-  const cloth = []; for (let k = 0; k < 8; k++) { const x0 = -1.4 + k * 0.35, x1 = x0 + 0.35, g = new THREE.BufferGeometry(), P = []; for (const [a, b] of [[[2.92, 0.04], [2.5, 1.05]], [[2.5, 1.05], [2.3, 1.05]]]) P.push(x0, a[0], a[1], x0, b[0], b[1], x1, b[0], b[1], x0, a[0], a[1], x1, b[0], b[1], x1, a[0], a[1]); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); cloth.push([g, k % 2 ? 0xffffff : 0xd9d3c6]); }
+  // tenda inclinata con mantovana, visibile anche da sotto; le righe chiare sono spicchi di un altro colore
+  const cloth = []; for (let k = 0; k < 8; k++) { const x0 = -1.4 + k * 0.35, x1 = x0 + 0.35, g = new THREE.BufferGeometry(), P = []; for (const [a, b] of [[[2.92, 0.04], [2.5, 1.05]], [[2.5, 1.05], [2.3, 1.05]]]) P.push(x0, a[0], a[1], x0, b[0], b[1], x1, b[0], b[1], x0, a[0], a[1], x1, b[0], b[1], x1, a[0], a[1]); for (let i = P.length - 3; i >= 0; i -= 3) P.push(P[i], P[i + 1], P[i + 2]); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); cloth.push([g, k % 2 ? 0xffffff : 0xd9d3c6]); }
   for (const x of [-1.36, 1.36]) cloth.push([rod([x, 2.4, 0.04], [x, 2.5, 1.04], 0.018, 5), 0x85898c]); // bracci
-  pool.kind('tenda', merge(cloth), paint({ side: THREE.DoubleSide }));
+  pool.kind('tenda', merge(cloth), paint());
   pool.kind('lanterna', merge([[box(0.05, 0.05, 0.36, 0, 2.62, 0.18), 0x2b2d2f], [box(0.18, 0.26, 0.18, 0, 2.45, 0.36), 0xf3e2b0], [box(0.24, 0.05, 0.24, 0, 2.6, 0.36), 0x2b2d2f], [box(0.2, 0.04, 0.2, 0, 2.31, 0.36), 0x2b2d2f]]), paint());
   pool.kind('pluviale', merge([[rod([0, 0.1, 0.09], [0, 1, 0.09], 0.05, 6), 0x8d7a68]]), paint());
   pool.kind('clima', merge([[box(0.78, 0.54, 0.28, 0, 0, 0.2), 0xe6e4dd], [new THREE.CylinderGeometry(0.2, 0.2, 0.02, 12).rotateX(Math.PI / 2).translate(-0.12, 0, 0.35), 0x6f7375]]), paint());
@@ -124,6 +124,7 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
       const bw = len / m, gk = bw / BAY; if (len > 7 && h > 5) put('pluviale', 0.25, 0, 0, 1, h - 0.3, 1);
       for (let k = 0; k < m; k++) { const s = (k + 0.5) * bw, kind = GROUNDS[gi][k % 2], r = hash(bi * 31 + i, k + 40), own = b.shops?.find((q) => Math.hypot(a[0] + ux * s - q.at[0], a[1] + uy * s - q.at[1]) < 1.2);
         if (own) shopfront(own, put, s, len);
+        else if ([0.2, 0.9].some((o) => nearWall(a[0] + ux * s + nx * o, a[1] + uy * s + ny * o, 0.4))) { /* un muro davanti copre il piano terra: portali, vasi e tende lo bucherebbero */ }
         else if (kind === 'door') { put('portale', s, 0, 0, gk, 1, 1); if (r < 0.35) put('lanterna', s + 1.15 * gk, 0, 0); if (r > 0.72) for (const at of [s - 1.12 * gk, s + 1.12 * gk]) if (pathDist(a[0] + ux * at + nx * 0.26, a[1] + uy * at + ny * 0.26) > 1.1) put('vaso', at, 0, 0.26); } // i vasi mai sulla pista
         else if (kind === 'window' || kind === 'shutter') { if (kind === 'window') put('zoccolo', s, 0, 0, bw); else { put('zoccolo', s - bw * 0.455, 0, 0, bw * 0.09); put('zoccolo', s + bw * 0.455, 0, 0, bw * 0.09); } }
         else if (r < 0.5 && !b.sign?.(a[0] + ux * s, a[1] + uy * s)) { const cc = pick(CLOTH, hash(bi, 23)); put('tenda', s, 0, 0, gk * 0.88, 1, 1, cc); }
@@ -134,7 +135,7 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
     const rc = new THREE.Color(pick(ROOF, hash(bi, 5)));
     for (const f of THREE.ShapeUtils.triangulateShape(p.map((q) => new THREE.Vector2(q[0], q[1])), [])) { const [A, B, D] = f.map((i) => p[i]), ccw = (B[0] - A[0]) * (D[1] - A[1]) - (B[1] - A[1]) * (D[0] - A[0]) > 0; for (const q of ccw ? [A, B, D] : [A, D, B]) { roof.P.push(q[0], h, -q[1]); roof.C.push(rc.r, rc.g, rc.b); } }
   });
-  out.forEach((o, i) => o.P.length && addMesh(o.P, o.C, o.V, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, map: maps[i] }), true));
-  addMesh(roof.P, roof.C, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  out.forEach((o, i) => o.P.length && addMesh(o.P, o.C, o.V, new THREE.MeshLambertMaterial({ vertexColors: true, map: maps[i] }), true));
+  addMesh(roof.P, roof.C, null, paint());
   return { fronts };
 }
