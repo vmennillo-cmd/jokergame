@@ -99,7 +99,8 @@ export function buildFences(scene, CITY, { pool }) {
     if (w.k === 'm') for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 7); for (let j = 0; j < n; j++) pool.put('lesena', a[0] + (b[0] - a[0]) * (j + 0.5) / n, 0, -(a[1] + (b[1] - a[1]) * (j + 0.5) / n), Math.atan2(b[1] - a[1], b[0] - a[0]), 1, 1, 1, 0xdcc48c); }
   } });
   stone.add(scene, new THREE.MeshLambertMaterial({ map: tufa(), vertexColors: true }), 'muri');
-  const green = new THREE.MeshLambertMaterial({ map: leaves(), vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }); for (const h of hedges.values()) h.add(scene, green, 'siepi');
+  const green = new THREE.MeshLambertMaterial({ map: leaves(), vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide }), tiles = [...hedges.values()].map((h) => h.add(scene, green, 'siepi'));
+  if (tiles[0]) { const m = tiles[0]; m.frustumCulled = false; m.onAfterRender = () => { m.frustumCulled = true; m.onAfterRender = () => {}; }; } // la prima si disegna una volta anche fuori campo: il suo shader si compila all'avvio e non a metà partita
 
   // prati: erba su CITY.green. I triangoli guardano in alto, altrimenti la scheda grafica li scarta
   const P = [], C = [], V = [], k = new THREE.Color();

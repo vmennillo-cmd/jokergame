@@ -7,6 +7,8 @@ function wedge() { // cordolo: faccia verso la strada alta 8 cm, poi scende vers
   q([-0.5, 0, 0], [0.5, 0, 0], [0.5, y, 0.02], [-0.5, y, 0.02], 1, 0.875); q([-0.5, y, 0.02], [0.5, y, 0.02], [0.5, y, -0.2], [-0.5, y, -0.2], 0.875, 0.547); q([-0.5, y, -0.2], [0.5, y, -0.2], [0.5, 0, -0.55], [-0.5, 0, -0.55], 0.547, 0);
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g;
 }
+// altezza del cordolo sotto il punto (x, y) della città, con il profilo di wedge: 0 dove non c'è
+export function kerbHeight(pool, x, y) { let h = 0; pool.around('cordolo', x, -y, (kx, ky, kz, ry, long) => { const dx = x - kx, dz = -y - kz; if (Math.abs(dx) > 1.5 || Math.abs(dz) > 1.5) return; const c = Math.cos(ry), s = Math.sin(ry), z = dx * s + dz * c; if (Math.abs(dx * c - dz * s) < long / 2 && z < 0.02 && z > -0.55) h = Math.max(h, z > -0.2 ? 0.085 : 0.085 * (z + 0.55) / 0.35); }); return h; }
 // in alto il granito del cordolo (faccia e bordo), in basso le lastre del marciapiede a cui si raccorda
 const kerbstone = () => texture(256, 128, (g) => {
   g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 256, 58); g.fillStyle = '#8f8a80'; g.fillRect(0, 56, 256, 72);
@@ -28,17 +30,19 @@ const PAINT = [0xd9dadb, 0x2b2f36, 0x8d9299, 0x9f2b2c, 0x2f5479, 0xefeee9, 0x555
 
 // Attraversamenti come [x, y, direzione della strada, larghezza, strada]: larghi quanto la carreggiata e, se il punto della mappa cade dentro un incrocio,
 // fatti scorrere lungo la loro via fin fuori dall'altra. Due punti a meno di 3,6 m sulla stessa via contano una volta. I dati di CITY.cross non cambiano.
+// Dove la ciclabile taglia un passo carrabile la mappa dà la direzione della strada accanto: le strisce seguono quella del passo.
 export function placeCrossings(CITY, around, segDist) {
   const cars = (q) => !['footway', 'path', 'cycleway', 'pedestrian', 'track', 'service'].includes(q[2].t), out = [];
-  for (const [x, y, a] of CITY.cross) { const ux = Math.cos(a), uy = Math.sin(a), skew = (q) => Math.abs((q[1][0] - q[0][0]) * uy - (q[1][1] - q[0][1]) * ux) / (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) || 1);
-    let w = 7, best = 4, own = null; for (const q of around(x, y)) { const d = segDist(x, y, q[0], q[1]); if (d < best && !['footway', 'path', 'cycleway'].includes(q[2].t)) { best = d; w = q[2].w; own = q[2]; } }
-    const inside = (X, Y) => [-1.7, 0, 1.7].some((k) => around(X + ux * k, Y + uy * k).some((q) => q[2] !== own && cars(q) && skew(q) > 0.5 && segDist(X + ux * k, Y + uy * k, q[0], q[1]) < q[2].w / 2 + 0.2)), along = (X, Y) => around(X, Y).some((q) => cars(q) && skew(q) < 0.3 && segDist(X, Y, q[0], q[1]) < 0.8);
-    let at = [x, y]; if (own && cars([0, 0, own]) && inside(x, y)) for (let k = 0.5; k <= 8; k += 0.5) { const p = [k, -k].map((n) => [x + ux * n, y + uy * n]).find((q) => along(...q) && !inside(...q)); if (p) { at = p; break; } }
+  for (const [x, y, dir] of CITY.cross) { let a = dir, ux = Math.cos(a), uy = Math.sin(a), w = 7, best = 1e9, seg = null, own = null; const skew = (q) => Math.abs((q[1][0] - q[0][0]) * uy - (q[1][1] - q[0][1]) * ux) / (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) || 1);
+    for (const q of around(x, y)) { const d = segDist(x, y, q[0], q[1]), k = d + 2 * skew(q) + (q[2].t === 'pedestrian' ? 3 : 0); if (d < 4 && k < best && !['footway', 'path', 'cycleway'].includes(q[2].t)) { best = k; seg = q; own = q[2]; w = own.w; } }
+    if (seg && skew(seg) > 0.25) { a = Math.atan2(seg[1][1] - seg[0][1], seg[1][0] - seg[0][0]); ux = Math.cos(a); uy = Math.sin(a); }
+    const inside = (X, Y) => [-1.7, 0, 1.7].some((k) => around(X + ux * k, Y + uy * k).some((q) => q[2] !== own && cars(q) && skew(q) > 0.5 && segDist(X + ux * k, Y + uy * k, q[0], q[1]) < q[2].w / 2 + 0.2)), along = (X, Y) => around(X, Y).some((q) => (cars(q) || q[2] === own) && skew(q) < 0.3 && segDist(X, Y, q[0], q[1]) < 0.8);
+    let at = [x, y]; if (own && own.t !== 'pedestrian' && inside(x, y)) for (let k = 0.5; k <= 8; k += 0.5) { const p = [k, -k].map((n) => [x + ux * n, y + uy * n]).find((q) => along(...q) && !inside(...q)); if (p) { at = p; break; } }
     if (!out.some((c) => Math.hypot(c[0] - at[0], c[1] - at[1]) < 3.6 && Math.abs(Math.sin(c[2] - a)) < 0.5)) out.push([...at, a, w, own]); }
   return out;
 }
 
-export function buildStreets(scene, CITY, { pool, solid, clear, inBuilding, streetClear, segDist, blocked, nearWall, pathDist, crossings, addCar }) {
+export function buildStreets(scene, CITY, { pool, solid, post, clear, inBuilding, streetClear, blocked, near, nearWall, pathDist, trunk, bend, crossings, addCar }) {
   const { body, trim } = carParts();
   pool.kind('cordolo', wedge(), new THREE.MeshLambertMaterial({ color: 0xcfcabd, map: kerbstone() }));
   pool.kind('auto', body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.15 })); pool.kind('auto2', trim, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
@@ -52,19 +56,22 @@ export function buildStreets(scene, CITY, { pool, solid, clear, inBuilding, stre
   pool.kind('palo', merge([[tube(0.03, 0.03, 2.75, 0, 0, 0, 6), 0x9ba0a3], [box(0.6, 0.6, 0.02, 0, 2.45, -0.04), 0x8b9093]]), paint()); pool.kind('pedonale', new THREE.PlaneGeometry(0.6, 0.6).translate(0, 2.45, 0.032), new THREE.MeshLambertMaterial({ map: signal }));
 
   const lamps = [], free = (x, y, r) => clear(x, y) && !nearWall(x, y, r) && !inBuilding(x, y) && !inBuilding(x + r, y) && !inBuilding(x - r, y) && !inBuilding(x, y + r) && !inBuilding(x, y - r);
-  const item = (name, x, y, ry, r, own) => { if (!free(x, y, r + 0.15) || [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some((o) => blocked(x + o[0], y + o[1])) || !streetClear(x, y, own)) return false; pool.put(name, x, 0, -y, ry); solid(x, y, r); return true; };
+  // fra due oggetti restano almeno 45 cm: Joker passa o gira attorno, senza incastrarsi
+  const item = (name, x, y, ry, r, own) => { if (!free(x, y, r + 0.15) || near(x, y, r + 0.45) || trunk(x, y, r + 0.3) || [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some((o) => blocked(x + o[0], y + o[1])) || !streetClear(x, y, own)) return false; pool.put(name, x, 0, -y, ry); solid(x, y, r); return true; };
   // cordolo interrotto agli incroci, dove si attraversa e dove la pista corre sul bordo della strada
   const ramp = (list, x, y) => list.some((c) => Math.abs(c[0] - x) < 9 && Math.abs(c[1] - y) < 9 && Math.abs((x - c[0]) * Math.cos(c[2]) + (y - c[1]) * Math.sin(c[2])) < 2.4);
   CITY.roads.forEach((r, ri) => { const main = r.t === 'secondary' || r.t === 'tertiary'; if (!main && r.t !== 'residential' && r.t !== 'unclassified') return; let acc = 0;
     for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, ang = Math.atan2(uy, ux), at = (d, o) => [a[0] + ux * d - uy * o, a[1] + uy * d + ux * o];
       const n = Math.max(1, Math.round(l / 2)), sl = l / n, mid = at(l / 2, 0), cross = crossings.filter((c) => Math.hypot(c[0] - mid[0], c[1] - mid[1]) < l / 2 + 14);
-      for (const sd of [1, -1]) for (let j = 0; j < n; j++) { const [x, y] = at((j + 0.5) * sl, sd * (r.w / 2 + 0.22)); if (ramp(cross, x, y) || !streetClear(x, y, r, true) || inBuilding(x, y) || (pathDist(x, y) < 2.4 && [0, 0.5, 1].some((k) => [0.2, 0.77].some((o) => pathDist(...at((j + k) * sl, sd * (r.w / 2 + o))) < 0.9)))) continue; pool.put('cordolo', x, 0, -y, ang + (sd > 0 ? 0 : Math.PI), sl - 0.015, 1, 1, pick([0xffffff, 0xf3f1ea, 0xe6e3da], hash(ri + j, i + 2))); }
-      if (main) for (let d = (30 - acc % 30) % 30; d < l; d += 30) for (const sd of [1, -1]) { const [x, y] = at(d, sd * (r.w / 2 + 1.2)); if (inBuilding(x, y) || nearWall(x, y, 0.3) || !clear(x, y) || !streetClear(x, y, r, true)) continue; pool.put('lampione', x, 0, -y, ang + (sd > 0 ? 0 : Math.PI)); lamps.push([x, y]); break; } // mai sulla pista: se serve, dall'altro lato
+      for (const sd of [1, -1]) for (let j = 0; j < n; j++) { const o = sd * (r.w / 2 + 0.22), [x, y] = at((j + 0.5) * sl, o); if (ramp(cross, x, y) || !streetClear(x, y, r, true) || inBuilding(x, y) || (pathDist(x, y) < 2.4 && [0, 0.5, 1].some((k) => [0.2, 0.77].some((o) => pathDist(...at((j + k) * sl, sd * (r.w / 2 + o))) < 0.9)))) continue;
+        let k0 = 0, k1 = 1; const out = [0.05, 0.28, 0.5, 0.72, 0.95].filter((k) => !bend(...at((j + k) * sl, o), r, a)); if (out.length < 5) { if (out.length < 2 || out[out.length - 1] - out[0] > 0.24 * out.length) continue; k0 = out[0] < 0.1 ? 0 : out[0]; k1 = out[out.length - 1] > 0.9 ? 1 : out[out.length - 1]; } // all'interno di una curva il pezzo si ferma dove comincia l'altro tratto
+        const [X, Y] = at((j + (k0 + k1) / 2) * sl, o); pool.put('cordolo', X, 0, -Y, ang + (sd > 0 ? 0 : Math.PI), (k1 - k0) * sl - 0.015, 1, 1, pick([0xffffff, 0xf3f1ea, 0xe6e3da], hash(ri + j, i + 2))); }
+      if (main) for (let d = (30 - acc % 30) % 30; d < l; d += 30) for (const [sd, o] of [[1, 0.6], [-1, 0.6], [1, 1.2], [-1, 1.2]]) { const [x, y] = at(d, sd * (r.w / 2 + o)); if (inBuilding(x, y) || nearWall(x, y, 0.3) || !clear(x, y) || !streetClear(x, y, r, true) || trunk(x, y, 0.6)) continue; pool.put('lampione', x, 0, -y, ang + (sd > 0 ? 0 : Math.PI)); lamps.push([x, y]); post(x, y, 0.14); break; } // sul ciglio, fuori dal passaggio dei pedoni; mai sulla pista: se serve, dall'altro lato
       // stessi posti auto di prima, meno i pochi dentro un muro o una siepe: niente auto sopra la pista, le ciclabili o i passaggi pedonali
       for (let d = 9; d + 9 < l; d += 6.2) { const h = hash(ri * 131 + i, Math.round(d)); if (h > 0.38) continue; const [x, y] = at(d, (h > 0.19 ? 1 : -1) * (r.w / 2 - 1.05)); if (!clear(x, y) || inBuilding(x, y) || [0, 1.6, -1.6].some((k) => nearWall(x + ux * k, y + uy * k, 0.95))) continue;
         const ry = ang + (h > 0.19 ? Math.PI : 0), s = 0.96 + 0.08 * hash(ri, Math.round(d)); pool.put('auto', x, 0, -y, ry, s, s, s, pick(PAINT, hash(ri + i, Math.round(d) + 5))); pool.put('auto2', x, 0, -y, ry, s); addCar([x, y, ux, uy]); }
       // arredo sul lato interno del marciapiede, uno ogni 17 m
-      for (let d = 8 + hash(ri, i) * 8; d < l - 5; d += 17) for (const sd of [1, -1]) { const h = hash(ri * 61 + i, Math.round(d) * 2 + sd); if (h > 0.55) continue; const name = h < 0.16 ? 'cestino' : h < 0.28 ? 'panchina' : h < 0.43 ? 'fioriera' : 'rastrelliera', [x, y] = at(d, sd * (r.w / 2 + 2.35)); if (lamps.some((q) => Math.abs(q[0] - x) < 1.5 && Math.abs(q[1] - y) < 1.5)) continue; item(name, x, y, ang + (sd > 0 ? 0 : Math.PI), name === 'cestino' ? 0.25 : 0.6, r); }
+      for (let d = 8 + hash(ri, i) * 8; d < l - 5; d += 17) for (const sd of [1, -1]) { const h = hash(ri * 61 + i, Math.round(d) * 2 + sd); if (h > 0.55) continue; const name = h < 0.16 ? 'cestino' : h < 0.28 ? 'panchina' : h < 0.43 ? 'fioriera' : 'rastrelliera', [x, y] = [0, 1.8, -1.8].map((k) => at(d + k, sd * (r.w / 2 + 2.35))).find((q) => !trunk(...q, name === 'cestino' ? 0.55 : 1.2)) || [1e6, 1e6]; if (x > 1e5 || lamps.some((q) => Math.abs(q[0] - x) < 1.5 && Math.abs(q[1] - y) < 1.5)) continue; item(name, x, y, ang + (sd > 0 ? 0 : Math.PI), name === 'cestino' ? 0.25 : 0.6, r); }
       acc += l; } });
   for (const [x, y, a, w, own] of crossings) { const ux = Math.cos(a), uy = Math.sin(a);
     for (const s of [1, -1]) { for (const e of [1, -1]) { const X = x - uy * s * (w / 2 + 0.62) + ux * e * 2.15, Y = y + ux * s * (w / 2 + 0.62) + uy * e * 2.15; item('paletto', X, Y, 0, 0.12, own); }
@@ -74,15 +81,16 @@ export function buildStreets(scene, CITY, { pool, solid, clear, inBuilding, stre
 // Targhe con i nomi veri delle vie (OpenStreetMap), appese al primo muro vicino ai capi della strada.
 // Le targhe stanno sopra portoni e tende (fino a 2,92 m) e sotto le mensole dei balconi (da 3,27 m), lontano dalle insegne e dai pluviali: così si leggono sempre
 export function streetPlates(scene, CITY, { inBuilding, signs }) {
-  const names = [...new Set(CITY.roads.filter((r) => r.n && r.t !== 'service').map((r) => r.n))], COLS = 8, W = 256, H = 64, rows = Math.ceil(names.length / COLS), P = [], V = [], done = new Map();
-  const map = texture(COLS * W, rows * H, (g) => { g.textAlign = 'center'; g.textBaseline = 'middle'; names.forEach((n, i) => { const x = (i % COLS) * W, y = Math.floor(i / COLS) * H; g.fillStyle = '#eeeae0'; g.fillRect(x + 2, y + 2, W - 4, H - 4); g.strokeStyle = '#5b6064'; g.lineWidth = 3; g.strokeRect(x + 7, y + 7, W - 14, H - 14); g.fillStyle = '#24292d'; g.font = '600 27px Georgia,serif'; const f = Math.max(11, Math.min(27, Math.floor(27 * (W - 30) / g.measureText(n.toUpperCase()).width))); if (f < 27) g.font = `600 ${f}px Georgia,serif`; g.fillText(n.toUpperCase(), x + W / 2, y + H / 2 + 1); }); }, { repeat: false });
+  const names = [], COLS = 8, W = 256, H = 64, P = [], V = [], done = new Map(); // nella texture solo i nomi che trovano un muro
   const hang = (n, x, y, dx, dy, half) => { if (done.get(n)?.some((q) => Math.hypot(q[0] - x, q[1] - y) < 40)) return; let d = 0; while (d < 9 && !inBuilding(x + dx * d, y + dy * d)) d += 0.6; if (d >= 9 || d < 1.2) return; d -= 0.6; while (!inBuilding(x + dx * d, y + dy * d)) d += 0.02; d -= 0.09; const e = [x + dx * d, y + dy * d];
     const tx = dy, ty = -dx; for (const s of [-half, half]) if (!inBuilding(e[0] + tx * s + dx * 0.4, e[1] + ty * s + dy * 0.4) || inBuilding(e[0] + tx * s - dx * 0.05, e[1] + ty * s - dy * 0.05)) return; // serve un muro piano
     if (signs.some((q) => Math.hypot(q.x - e[0], q.y - e[1]) < q.w / 2 + 0.75)) return;
-    const l = done.get(n) || done.set(n, []).get(n); if (l.some((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) < 45)) return; l.push(e); const i = names.indexOf(n), u = (i % COLS) / COLS, v = 1 - Math.floor(i / COLS) / rows, U = u + 1 / COLS, v0 = v - 1 / rows;
-    const X = [[-0.6, 2.93, u, v0], [0.6, 2.93, U, v0], [0.6, 3.23, U, v], [-0.6, 3.23, u, v]]; for (const j of [0, 1, 2, 0, 2, 3]) { const q = X[j]; P.push(e[0] + tx * q[0], q[1], -(e[1] + ty * q[0])); V.push(q[2], q[3]); } };
+    const l = done.get(n) || done.set(n, []).get(n); if (l.some((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) < 45)) return; l.push(e); let i = names.indexOf(n); if (i < 0) i = names.push(n) - 1; const u = i % COLS, v = Math.floor(i / COLS); // in caselle, dall'alto
+    const X = [[-0.6, 2.93, u, v + 1], [0.6, 2.93, u + 1, v + 1], [0.6, 3.23, u + 1, v], [-0.6, 3.23, u, v]]; for (const j of [0, 1, 2, 0, 2, 3]) { const q = X[j]; P.push(e[0] + tx * q[0], q[1], -(e[1] + ty * q[0])); V.push(q[2], q[3]); } };
   // prima dove ci sono 1,8 m di muro; alle vie rimaste senza targa ne bastano 1,3
   for (const half of [0.92, 0.62]) { const named = new Set(done.keys()); for (const r of CITY.roads) if (r.n && r.t !== 'service' && !named.has(r.n)) for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 8) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; for (let d = 4; d < l - 2; d += 4) { hang(r.n, a[0] + ux * d, a[1] + uy * d, -uy, ux, half); hang(r.n, a[0] + ux * d, a[1] + uy * d, uy, -ux, half); } } }
+  const rows = Math.max(1, Math.ceil(names.length / COLS)); for (let k = 0; k < V.length; k += 2) { V[k] /= COLS; V[k + 1] = 1 - V[k + 1] / rows; }
+  const map = texture(COLS * W, rows * H, (g) => { g.textAlign = 'center'; g.textBaseline = 'middle'; names.forEach((n, i) => { const x = (i % COLS) * W, y = Math.floor(i / COLS) * H; g.fillStyle = '#eeeae0'; g.fillRect(x + 2, y + 2, W - 4, H - 4); g.strokeStyle = '#5b6064'; g.lineWidth = 3; g.strokeRect(x + 7, y + 7, W - 14, H - 14); g.fillStyle = '#24292d'; g.font = '600 27px Georgia,serif'; const f = Math.max(11, Math.min(27, Math.floor(27 * (W - 30) / g.measureText(n.toUpperCase()).width))); if (f < 27) g.font = `600 ${f}px Georgia,serif`; g.fillText(n.toUpperCase(), x + W / 2, y + H / 2 + 1); }); }, { repeat: false });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map })));
   return P.length / 18;
 }

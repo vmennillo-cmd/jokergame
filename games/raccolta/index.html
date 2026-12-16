@@ -89,7 +89,7 @@ const ringGeo = new THREE.RingGeometry(0.55, 0.75, 32).rotateX(-Math.PI / 2);
 const bones = [];
 for (let i = 0; i < N; i++) {
   const g = new THREE.Group(), b = new THREE.Mesh(boneGeo, boneMat); b.scale.setScalar(2.4); b.castShadow = true; b.position.y = 0.6;
-  g.add(b, new THREE.Mesh(beamGeo, beamMat), new THREE.Mesh(ringGeo, ringMat)); g.children[2].position.y = 0.078; scene.add(g); // sopra la pista (5 cm) e il tracciato (7 cm)
+  g.add(b, new THREE.Mesh(beamGeo, beamMat), new THREE.Mesh(ringGeo, ringMat)); g.children[2].position.y = 0.09; scene.add(g); // sopra la pista (5 cm), il tracciato (7 cm) e il cordolo (8,5 cm)
   bones.push({ g, b, x: 0, y: 0, got: false });
 }
 prop('osso', model => {
@@ -114,6 +114,7 @@ function placeBones() {
   bones.forEach((o, i) => {
     const d = 60 + (i + rnd() * 0.6) * (LEN - 70) / N, [x, y, ux, uy] = routeAt(d), side = rnd() < 0.5 ? 1 : -1;
     let off = side * (1 + rnd() * 3.5); if (city.blocked(x - uy * off, y + ux * off) || city.near(x - uy * off, y + ux * off, 0.6)) off = 0;
+    for (let k = 0.5; k < Math.abs(off) + 0.5; k += 0.25) if (city.nearWall(x - uy * side * k, y + ux * side * k, 0.1)) { off = k < 1.8 ? 0 : side * (k - 0.8); break; } // mai dentro o dietro un muro o una siepe: dalla pista si deve vedere
     o.x = x - uy * off; o.y = y + ux * off; o.got = false; o.g.visible = true; o.g.position.set(o.x, 0, -o.y);
   });
 }

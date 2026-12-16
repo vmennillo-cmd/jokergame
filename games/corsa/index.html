@@ -164,7 +164,7 @@ const pigeonBody = new THREE.SphereGeometry(0.11, 10, 6).scale(1, 0.85, 1.6), pi
 const pigeonMat = M(0x8a8f99, { side: THREE.DoubleSide }), neckMat = M(0x4f6f6a);
 const puddles = [], cones = [], pigeons = [];
 const NFLOCK = 5;
-for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(puddleGeo, puddleMat); m.position.y = 0.08; scene.add(m); puddles.push({ m, x: 0, y: 0, r: 1, in: false }); }
+for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(puddleGeo, puddleMat); scene.add(m); puddles.push({ m, x: 0, y: 0, r: 1, in: false }); }
 for (let i = 0; i < 8; i++) { const g = new THREE.Group(), c = new THREE.Mesh(coneGeo, coneMat); c.castShadow = true; g.add(c, new THREE.Mesh(stripeGeo, stripeMat)); scene.add(g); cones.push({ g, x: 0, y: 0, hit: false, fall: 0 }); }
 for (let i = 0; i < NFLOCK; i++) for (let j = 0; j < 4; j++) {
   const g = new THREE.Group(), b = new THREE.Mesh(pigeonBody, pigeonMat), h = new THREE.Mesh(pigeonHead, neckMat), wl = new THREE.Mesh(wingGeo, pigeonMat), wr = new THREE.Mesh(wingGeo, pigeonMat);
@@ -192,13 +192,13 @@ function placeObstacles() {
     used.push(d);
     const [x, y, ux, uy] = routeAt(d), off = (rnd() * 2 - 1) * side; return [x - uy * off, y + ux * off, d, ux, uy]; } return null; };
   const span = (LEN - 120) / puddles.length;
-  puddles.forEach((p, i) => { const s = spot(80 + i * span, 80 + (i + 1) * span, 1.2); if (!s) { p.m.visible = false; p.x = 1e9; return; } p.x = s[0]; p.y = s[1]; p.r = 1.1 + rnd() * 0.7; p.in = false; p.m.visible = true; p.m.position.set(p.x, 0.08, -p.y); p.m.scale.set(p.r, 1, p.r * (0.7 + rnd() * 0.3)); p.m.rotation.y = rnd() * 3; });
+  puddles.forEach((p, i) => { const s = spot(80 + i * span, 80 + (i + 1) * span, 1.2); if (!s) { p.m.visible = false; p.x = 1e9; return; } p.x = s[0]; p.y = s[1]; p.r = 1.1 + rnd() * 0.7; p.in = false; p.m.visible = true; p.m.position.set(p.x, 0.09, -p.y); p.m.scale.set(p.r, 1, p.r * (0.7 + rnd() * 0.3)); p.m.rotation.y = rnd() * 3; });
   const cspan = (LEN - 120) / cones.length;
-  cones.forEach((c, i) => { const s = spot(80 + i * cspan, 80 + (i + 1) * cspan, 1.8); c.hit = false; c.fall = 0; if (!s) { c.g.visible = false; c.x = 1e9; return; } c.x = s[0]; c.y = s[1]; c.g.visible = true; at(c.g, c.x, c.y, rnd() * 6); c.g.rotation.x = 0; });
+  cones.forEach((c, i) => { const s = spot(80 + i * cspan, 80 + (i + 1) * cspan, 1.8); c.hit = false; c.fall = 0; if (!s) { c.g.visible = false; c.x = 1e9; return; } c.x = s[0]; c.y = s[1]; c.g.visible = true; at(c.g, c.x, c.y, rnd() * 6); c.z = c.g.position.y = city.surface(c.x, c.y); c.g.rotation.x = 0; });
   const fspan = (LEN - 120) / NFLOCK, flocks = [];
   for (let i = 0; i < NFLOCK; i++) flocks.push(spot(80 + i * fspan, 80 + (i + 1) * fspan, 0.6));
   pigeons.forEach((p) => { const s = flocks[p.flock]; p.fly = -1; p.hit = false; if (!s) { p.g.visible = false; p.x = 1e9; return; }
-    p.x = s[0] + (rnd() - 0.5) * 2.2; p.y = s[1] + (rnd() - 0.5) * 2.2; p.z = 0; p.g.visible = true; at(p.g, p.x, p.y, rnd() * 6); p.wl.rotation.z = p.wr.rotation.z = 0; });
+    p.x = s[0] + (rnd() - 0.5) * 2.2; p.y = s[1] + (rnd() - 0.5) * 2.2; p.z = 0; p.g.visible = true; at(p.g, p.x, p.y, rnd() * 6); p.h = p.g.position.y = city.surface(p.x, p.y); p.wl.rotation.z = p.wr.rotation.z = 0; });
 }
 
 // ---------------- bici contromano ----------------
@@ -307,7 +307,7 @@ function step(dt, draw = true) {
     for (const b of bikes) if (b.d >= 0 && !b.hit && Math.hypot(b.x - px, b.y - py) < 0.95) { b.hit = true; b.wob = 1; bump('bike'); }
   }
   // movimento degli ostacoli
-  for (const c of cones) if (c.hit && c.fall < 1) { c.fall = Math.min(1, c.fall + dt * 4); c.x += Math.sin(c.dir) * dt * 3 * (1 - c.fall); c.y -= Math.cos(c.dir) * dt * 3 * (1 - c.fall); at(c.g, c.x, c.y, c.dir); c.g.rotation.x = c.fall * 1.5; c.g.position.y = 0.12 * c.fall; }
+  for (const c of cones) if (c.hit && c.fall < 1) { c.fall = Math.min(1, c.fall + dt * 4); c.x += Math.sin(c.dir) * dt * 3 * (1 - c.fall); c.y -= Math.cos(c.dir) * dt * 3 * (1 - c.fall); at(c.g, c.x, c.y, c.dir); c.g.rotation.x = c.fall * 1.5; c.g.position.y = c.z + 0.12 * c.fall; }
   for (const p of pigeons) { if (!p.g.visible) continue;
     if (p.bird) {
       // Mantieni l'animazione delle ali solo durante il decollo.
@@ -318,7 +318,7 @@ function step(dt, draw = true) {
     }
     if (p.fly < 0 && Math.hypot(p.x - px, p.y - py) < 5.2 && walk.speed > 1) { p.fly = 0; const a = Math.atan2(p.y - py, p.x - px) + (rnd() - 0.5); p.vx = Math.cos(a) * 3; p.vy = Math.sin(a) * 3; }
     if (p.fly >= 0) { p.fly += dt; if (p.fly > 0.38) { p.z += dt * 2.6; p.x += p.vx * dt; p.y += p.vy * dt; } p.wl.rotation.z = 0.2 + Math.sin(t * 40 + p.x) * 0.95; p.wr.rotation.z = -p.wl.rotation.z;
-      if (p.z > 14) p.g.visible = false; at(p.g, p.x, p.y, Math.atan2(p.vx, -p.vy)); p.g.position.y = p.z; }
+      if (p.z > 14) p.g.visible = false; at(p.g, p.x, p.y, Math.atan2(p.vx, -p.vy)); p.g.position.y = p.h + p.z; }
     else { p.g.children[1].position.y = 0.25 + 0.03 * Math.sin(t * 6 + p.x); } }
   if (playing) spawnBikes(prog, false, dt);
   for (const b of bikes) { if (b.d < 0) continue; b.d -= BIKE_V * dt; if (b.d < 0) { b.d = -1; b.g.visible = false; continue; }

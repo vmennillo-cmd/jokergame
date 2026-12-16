@@ -6,9 +6,9 @@ const limb = (r0, r1, h, n = 7) => new THREE.CylinderGeometry(r0, r1, h, n).tran
 const THIGH = 0.43, SHIN = 0.41, HIP = 0.9;
 const profile = (pts, n = 10) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), n);
 const personParts = () => ({
-  // bianco = prende il colore del vestito
+  // bianco = prende il colore del vestito; il resto (pelle, capelli, scarpe) la tinta della persona
   torso: merge([[profile([[0.001, -0.04], [0.165, -0.03], [0.175, 0.08], [0.15, 0.24], [0.185, 0.42], [0.18, 0.5], [0.07, 0.56], [0.001, 0.57]]).scale(1, 1, 0.68), 0xffffff]]),
-  head: merge([[tube(0.052, 0.048, 0.12, 0, -0.14, 0), 0xc99a78], [new THREE.SphereGeometry(0.1, 10, 8).scale(0.88, 1.18, 1), 0xd6a784], [box(0.026, 0.04, 0.035, 0, -0.008, 0.102), 0xcd9b78], [new THREE.SphereGeometry(0.109, 10, 6, 0, 7, 0, 1.75).scale(0.94, 1.14, 1).rotateX(-0.42).translate(0, 0.016, -0.012), 0x3a2a20]]),
+  head: merge([[tube(0.052, 0.048, 0.12, 0, -0.14, 0), 0xc99a78], [new THREE.SphereGeometry(0.1, 10, 8).scale(0.88, 1.18, 1), 0xd6a784], [box(0.026, 0.04, 0.035, 0, -0.008, 0.102), 0xcd9b78], ...[-1, 1].map((s) => [box(0.02, 0.011, 0.012, s * 0.035, 0.018, 0.087), 0x2e2420]), [new THREE.SphereGeometry(0.111, 10, 6, 0, 7, 0, 1.75).scale(0.94, 1.14, 1.03).rotateX(-0.42).translate(0, 0.016, -0.009), 0x3a2a20]]),
   thigh: merge([[limb(0.082, 0.06, THIGH), 0xffffff]]),
   shin: merge([[limb(0.06, 0.044, SHIN - 0.03), 0xffffff], [box(0.085, 0.075, 0.25, 0, -SHIN + 0.0, 0.05), 0x2c2825], [box(0.09, 0.022, 0.26, 0, -SHIN - 0.037, 0.05), 0xd9d5ca]]),
   arm: merge([[limb(0.052, 0.04, 0.28), 0xffffff], [limb(0.04, 0.033, 0.24).rotateX(-0.35).translate(0, -0.27, 0), 0xffffff], [new THREE.SphereGeometry(0.043, 6, 5).translate(0, -0.53, 0.09), 0xd0a07d]]),
@@ -42,7 +42,7 @@ export function createPeople(scene, max) {
         p = rotY((rotX(rotY(rotZ(p, r.z), r.y), r.x) + at) * spot.w, spot.z) + vec3(spot.x, .005, spot.y);
         n = rotY(rotX(rotY(rotZ(n, r.z), r.y), r.x), spot.z);
       }`);
-    into('color_vertex', '#include <color_vertex>\n vColor.rgb *= abs(joint) < .5 || abs(joint) > 3.5 ? coat.rgb : abs(joint) < 1.5 ? hair.rgb : pants.rgb;');
+    into('color_vertex', '#include <color_vertex>\n vColor.rgb *= color.g < .98 ? hair.rgb : abs(joint) < .5 || abs(joint) > 3.5 ? coat.rgb : pants.rgb;');
     into('beginnormal_vertex', '#include <beginnormal_vertex>\n vec3 posed = position; pose(posed, objectNormal);'); into('begin_vertex', 'vec3 transformed = posed;'); };
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.name = 'persone'; scene.add(mesh); let n = 0;
   return { max, get count() { return n; }, clear() { n = 0; },

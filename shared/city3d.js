@@ -3,9 +3,9 @@
 // e restituisce le funzioni per muoversi in città e disegnare la mappa.
 import {addTrees} from '../games/passeggiata/trees.js?v=11';
 import * as THREE from './three.module.min.js';
-import { hash, texture, createPool } from './caserta/kit.js?v=14';
+import { hash, texture, createPool, layers } from './caserta/kit.js?v=14';
 import { buildFacades } from './caserta/facades.js?v=14';
-import { buildStreets, streetPlates, placeCrossings } from './caserta/street.js?v=14';
+import { buildStreets, streetPlates, placeCrossings, kerbHeight } from './caserta/street.js?v=14';
 import { buildFences } from './caserta/recinti.js?v=14';
 import { createShade } from './caserta/shade.js?v=14';
 import { createLife } from './caserta/life.js?v=14';
@@ -25,8 +25,8 @@ export function buildCity(scene, CITY, options = {}) {
     if (UV) g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = !!shadow; scene.add(m); return m;
   }
-  const FOOT = { cycleway: [0xb5533c, 0.05], footway: [0xc4bfb2, 0.03], path: [0xc4bfb2, 0.03], pedestrian: [0xcbc4b3, 0.03], track: [0xa89f8a, 0.03] };
-  const CELL = 30, bGrid = new Map(), rGrid = new Map(), cGrid = new Map(), rAll = new Map(), oGrid = new Map(), tGrid = new Map();
+  const FOOT = { cycleway: [0xb5533c, 0.05], footway: [0xc4bfb2], path: [0xc4bfb2, 0.029], pedestrian: [0xcbc4b3], track: [0xa89f8a, 0.027] }; // colore e quota; footway e pedestrian prendono la quota da layers
+  const CELL = 30, bGrid = new Map(), rGrid = new Map(), cGrid = new Map(), rAll = new Map(), oGrid = new Map(), tGrid = new Map(), pGrid = new Map();
   const key = (cx, cy) => cx * 4096 + cy;
   const put = (grid, x0, y0, x1, y1, v) => { for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL); cy++) { const k = key(cx, cy); (grid.get(k) || grid.set(k, []).get(k)).push(v); } };
   for (const r of CITY.roads) if (r.t !== 'footway' && r.t !== 'path') for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1]; put(rAll, Math.min(a[0], b[0]) - 8, Math.min(a[1], b[1]) - 8, Math.max(a[0], b[0]) + 8, Math.max(a[1], b[1]) + 8, [a, b, r]); }
@@ -41,22 +41,30 @@ export function buildCity(scene, CITY, options = {}) {
       const v = [[ax + nx, ay + ny], [ax - nx, ay - ny], [bx - nx, by - ny], [bx + nx, by + ny]];
       for (const i of [0, 1, 2, 0, 2, 3]) { P.push(v[i][0], y, -v[i][1]); C.push(col.r, col.g, col.b); }
     };
-    const pave = (a, b, w, y, c, parts) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.05) return; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, e = w / 2; col.setHex(c); for (const [from, to] of parts || [[-e, l + e]]) { const v = [[from, e], [from, -e], [to, -e], [to, e]]; // [lungo, di lato]
-      for (const i of [0, 1, 2, 0, 2, 3]) { const [d, o] = v[i]; SP.push(a[0] + ux * d - uy * o, y, -(a[1] + uy * d + ux * o)); SC.push(col.r, col.g, col.b); SV.push(d / 1.6, o / 1.6); } } };
+    // Lastricato lungo una via: le lastre continuano da un tratto al successivo, in curva la giunta è larga quanto l'angolo da chiudere, in fondo alla via mezza larghezza.
+    // level dà la quota di ogni tratto; cut, facoltativo, dice quali pezzi disegnare
+    const pave = (r, w, level, c, cut) => { const p = r.p, e = w / 2, n = p.length - 1, loop = Math.hypot(p[0][0] - p[n][0], p[0][1] - p[n][1]) < 0.05; let run = 0; col.setHex(c);
+      const D = p.slice(1).map((b, i) => { const x = b[0] - p[i][0], y = b[1] - p[i][1], l = Math.hypot(x, y); return [x / l, y / l, l]; }), joint = (a, b) => a && b ? Math.min(e, e * Math.tan(Math.min(1.5, Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])) / 2)) + 0.02) : e;
+      D.forEach((q, i) => { const [ux, uy, l] = q, a = p[i], s = joint(D[i - 1] || (loop && D[n - 1]), q), t = joint(q, D[i + 1] || (loop && D[0])), m = (l + t - s) / 2, y = level(r, a[0] + ux * m, a[1] + uy * m, ux, uy, (l + s + t) / 2, e);
+        for (const [from, to] of (cut && cut(a, p[i + 1], w, s, t)) || [[-s, l + t]]) { const v = [[from, e], [from, -e], [to, -e], [to, e]]; // [lungo, di lato]
+          for (const k of [0, 1, 2, 0, 2, 3]) { const [d, o] = v[k]; SP.push(a[0] + ux * d - uy * o, y, -(a[1] + uy * d + ux * o)); SC.push(col.r, col.g, col.b); SV.push((run + d) / 1.6, o / 1.6); } }
+        run += l; }); };
     // il lastricato dei percorsi pedonali si ferma al cordolo, sulla carreggiata resta l'asfalto: i pezzi di tratto fuori dalle strade
-    const offRoad = (a, b, w) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / (l || 1), uy = (b[1] - a[1]) / (l || 1), e = w / 2, cuts = [];
+    const offRoad = (a, b, w, s0, t0) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / (l || 1), uy = (b[1] - a[1]) / (l || 1), e = w / 2, cuts = [];
       for (const [p, q, r] of within(rAll, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]))) { if (FOOT[r.t] || r.t === 'service') continue; const R = r.w / 2 + 0.2, L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, vx = (q[0] - p[0]) / L, vy = (q[1] - p[1]) / L, along = ux * vx + uy * vy, skew = ux * vy - uy * vx;
         for (const o of [0, e * 0.95, -e * 0.95]) { const x = a[0] - uy * o - p[0], y = a[1] + ux * o - p[1]; let from = 1e9, to = -1e9; const add = (s, t) => { if (s < t) { from = Math.min(from, s); to = Math.max(to, t); } }; // dove la linea attraversa la strada: i due capi tondi e la fascia in mezzo
           for (const k of [0, L]) { const X = x - vx * k, Y = y - vy * k, m = X * ux + Y * uy, D = R * R - X * X - Y * Y + m * m; if (D > 0) add(-m - Math.sqrt(D), -m + Math.sqrt(D)); }
           const d0 = x * vx + y * vy, c0 = x * vy - y * vx, span = (v, k, lo, hi) => Math.abs(k) < 1e-6 ? (v > lo && v < hi ? [-1e9, 1e9] : [1, 0]) : k > 0 ? [(lo - v) / k, (hi - v) / k] : [(hi - v) / k, (lo - v) / k], A = span(d0, along, 0, L), B = span(c0, skew, -R, R); add(Math.max(A[0], B[0]), Math.min(A[1], B[1]));
-          if (to > -e && from < l + e) cuts.push([from, to]); } }
-      if (!cuts.length) return null; const parts = []; let d = -e; for (const [from, to] of cuts.sort((m, n) => m[0] - n[0])) { if (from - d > 0.3) parts.push([d, from]); d = Math.max(d, to); } if (l + e - d > 0.3) parts.push([d, l + e]); return parts; };
-    for (const r of CITY.roads) if (!FOOT[r.t] && r.t !== 'service') for (let i = 0; i + 1 < r.p.length; i++) { pave(r.p[i], r.p[i + 1], r.w + 4.4, 0.012, 0xcfc9bb); quad(r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], r.w + 0.5, 0.016, 0x8e8b84); }
-    for (const r of CITY.roads) { const k = FOOT[r.t] || [0x5f6368, 0.02], stone = r.t === 'footway' || r.t === 'pedestrian'; for (let i = 0; i + 1 < r.p.length; i++) if (stone) pave(r.p[i], r.p[i + 1], r.w, k[1], k[0], offRoad(r.p[i], r.p[i + 1], r.w)); else quad(r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], r.t === 'cycleway' ? 1.7 : r.w, k[1], k[0], r.t === 'cycleway' ? 0.3 : 1); }
+          if (to > -s0 && from < l + t0) cuts.push([from, to]); } }
+      if (!cuts.length) return null; const parts = []; let d = -s0; for (const [from, to] of cuts.sort((m, n) => m[0] - n[0])) { if (from - d > 0.3) parts.push([d, from]); d = Math.max(d, to); } if (l + t0 - d > 0.3) parts.push([d, l + t0]); return parts; };
+    const RANK = ['secondary', 'tertiary', 'tertiary_link', 'unclassified', 'residential'], walks = layers(0.015, 7), ways = layers(0.036, 6); // dove due marciapiedi si incrociano sta sopra quello della via più importante
+    for (const r of CITY.roads.filter((q) => !FOOT[q.t] && q.t !== 'service').sort((a, b) => RANK.indexOf(a.t) - RANK.indexOf(b.t))) { pave(r, r.w + 4.4, walks, 0xcfc9bb); for (let i = 0; i + 1 < r.p.length; i++) quad(r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], r.w + 0.5, 0.016, 0x8e8b84); }
+    for (const r of CITY.roads) { const k = FOOT[r.t] || [0x5f6368, 0.02]; if (r.t === 'footway' || r.t === 'pedestrian') pave(r, r.w, ways, k[0], offRoad); else for (let i = 0; i + 1 < r.p.length; i++) quad(r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], r.t === 'cycleway' ? 1.7 : r.w, k[1], k[0], r.t === 'cycleway' ? 0.3 : 1); }
     for (const r of CITY.roads) if (r.t === 'secondary' || r.t === 'tertiary') { let acc = 0;
       for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
         for (let d = (8 - acc % 8) % 8; d + 3 < l; d += 8) if (!crossings.some((c) => Math.hypot(c[0] - a[0] - ux * (d + 1.5), c[1] - a[1] - uy * (d + 1.5)) < 3.6)) quad(a[0] + ux * d, a[1] + uy * d, a[0] + ux * (d + 3), a[1] + uy * (d + 3), 0.14, 0.04, 0xe6e2d6, 0); acc += l; } }
-    for (const [x, y, a, w] of crossings) { const ux = Math.cos(a), uy = Math.sin(a), n = Math.max(3, Math.floor(w)); for (let k = 0; k < n; k++) { const i = k - (n - 1) / 2, cx = x - uy * i, cy = y + ux * i; quad(cx - ux * 1.6, cy - uy * 1.6, cx + ux * 1.6, cy + uy * 1.6, 0.5, 0.045, 0xece8dc, 0); } }
+    const onZebra = ([x, y, a, w], X, Y) => { const dx = X - x, dy = Y - y, ux = Math.cos(a), uy = Math.sin(a); return Math.abs(dx * ux + dy * uy) < 1.8 && Math.abs(dy * ux - dx * uy) < Math.max(3, Math.floor(w)) / 2 + 0.2; }; // dove due carreggiate si toccano le strisce della seconda si fermano a quelle della prima
+    for (const [m, [x, y, a, w]] of crossings.entries()) { const ux = Math.cos(a), uy = Math.sin(a), n = Math.max(3, Math.floor(w)), near = crossings.filter((c, j) => j < m && Math.hypot(c[0] - x, c[1] - y) < 12); for (let k = 0; k < n; k++) { const i = k - (n - 1) / 2, cx = x - uy * i, cy = y + ux * i; if (near.some((c) => [-1.5, 0, 1.5].some((d) => onZebra(c, cx + ux * d, cy + uy * d)))) continue; quad(cx - ux * 1.6, cy - uy * 1.6, cx + ux * 1.6, cy + uy * 1.6, 0.5, 0.045, 0xece8dc, 0); } }
     for (let i = 0; i + 1 < CITY.route.length; i++) quad(CITY.route[i][0], CITY.route[i][1], CITY.route[i + 1][0], CITY.route[i + 1][1], 0.3, 0.07, 0x2f7fc0);
     // Graniglia dell'asfalto in coordinate mondo. Le strisce dipinte
     // condividono la stessa trama della superficie sottostante.
@@ -113,12 +121,14 @@ export function buildCity(scene, CITY, options = {}) {
     })),true,radius);
     // niente auto sopra la pista, le ciclabili o i passaggi pedonali
     const clear = (x, y) => { const l = keep.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (l) for (const q of l) if (segDist(x, y, q[0], q[1]) < 3.4) return false; return true; };
-    const carList = new Map(), common = { pool, clear, inBuilding, streetClear, segDist, blocked, nearWall, pathDist, crossings,
-      solid: (x, y, r) => put(oGrid, x - r - 1, y - r - 1, x + r + 1, y + r + 1, [x, y, r]),
+    const post = (x, y, r) => put(pGrid, x - r - 2, y - r - 2, x + r + 2, y + r + 2, [x, y, r]), trunk = (x, y, m) => within(tGrid, x - m, y - m, x + m, y + m).some((t) => Math.hypot(t[0] - x, t[1] - y) < m); for (const t of T) post(t[0], t[1], 0.22);
+    const carList = new Map(), common = { pool, clear, inBuilding, streetClear, segDist, blocked, near, nearWall, pathDist, crossings, post, trunk, bend,
+      solid: (x, y, r) => { put(oGrid, x - r - 1.2, y - r - 1.2, x + r + 1.2, y + r + 1.2, [x, y, r]); post(x, y, r); },
       addCar: (c) => { put(cGrid, c[0] - 2.4, c[1] - 2.4, c[0] + 2.4, c[1] + 2.4, c); put(carList, c[0], c[1], c[0], c[1], c); } };
     landmarks(scene, CITY, common); buildStreets(scene, CITY, common); streetPlates(scene, CITY, { inBuilding, signs: [...signs, ...shopSigns] }); pool.seal();
     const paved = new Set(['secondary', 'tertiary', 'residential', 'unclassified']);
-    shade = createShade(scene, { radius: small ? 70 : 110, small, buildings: (...b) => within(bGrid, ...b), trees: (...b) => within(tGrid, ...b), cars: (...b) => within(carList, ...b), walls: (...b) => within(wGrid, ...b), roads: (...b) => within(rAll, ...b).filter((q) => paved.has(q[2].t)) });
+    shade = createShade(scene, { radius: small ? 70 : 110, small, buildings: (...b) => within(bGrid, ...b), trees: (...b) => within(tGrid, ...b), cars: (...b) => within(carList, ...b), walls: (...b) => within(wGrid, ...b), roads: (...b) => within(rAll, ...b).filter((q) => paved.has(q[2].t)),
+      plain: (x, y) => pathDist(x, y) > 2.4 && !crossings.some((c) => Math.hypot(c[0] - x, c[1] - y) < c[3] / 2 + 2) });
   }
   for (const r of CITY.roads) if (r.n) for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1]; put(rGrid, Math.min(a[0], b[0]) - 12, Math.min(a[1], b[1]) - 12, Math.max(a[0], b[0]) + 12, Math.max(a[1], b[1]) + 12, [a, b, r.n]); }
   function inBuilding(x, y) { return !!buildingAt(x, y); }
@@ -133,14 +143,20 @@ export function buildCity(scene, CITY, options = {}) {
   // vero se il punto non cade sulla carreggiata di un'altra strada (per non piantare alberi e persone agli incroci)
   // cars = true: contano solo le carreggiate (il cordolo corre anche accanto alla ciclabile)
   function streetClear(x, y, own, cars) { const l = rAll.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (l) for (const q of l) if (q[2] !== own && !(cars && FOOT[q[2].t]) && segDist(x, y, q[0], q[1]) < q[2].w / 2 + 0.6) return false; return true; }
+  // vero se il punto cade sulla carreggiata di un altro tratto della stessa via: curve strette e anelli. a = primo punto del tratto di partenza
+  function bend(x, y, own, a) { const l = rAll.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); return !!l && l.some((q) => q[2] === own && q[0] !== a && segDist(x, y, q[0], q[1]) < own.w / 2 + 0.02); }
+  // lampioni, tronchi e arredo che un passante può trovarsi davanti entro due metri: [x, y, raggio]
+  const posts = (x, y) => pGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || [];
   function blocked(x, y) { if (inBuilding(x, y)) return true; const list = cGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL)));
     if (list) for (const c of list) { const dx = x - c[0], dy = y - c[1], along = dx * c[2] + dy * c[3], side = -dx * c[3] + dy * c[2]; if (Math.abs(along) < 2.25 && Math.abs(side) < 1.05) return true; }
     return near(x, y, 0.15); }
-  // vero se entro m metri (al massimo 1) c'è un oggetto tondo: paletti, cestini, panchine, fioriere, edicola
+  // vero se entro m metri (al massimo 1,2) c'è un oggetto tondo: paletti, cestini, panchine, fioriere, edicola
   function near(x, y, m) { return !!roundAt(x, y, m); }
   function roundAt(x, y, m) { const l = oGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (l) for (const o of l) { const dx = x - o[0], dy = y - o[1], r = o[2] + m; if (dx * dx + dy * dy < r * r) return o; } return null; }
   // vero se entro m metri (al massimo 1) dalla superficie di un muro, di una siepe o di una recinzione
   function nearWall(x, y, m) { const l = wGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); return !!l && l.some((w) => segDist(x, y, w[0], w[1]) < w[3] + m); }
+  // quota della superficie disegnata in un punto, per appoggiarci gli oggetti: cordolo, linea della pista, ciclabile, altro
+  function surface(x, y) { return Math.max(kerbHeight(pool, x, y), pathDist(x, y, true) < 0.15 ? 0.07 : pathDist(x, y) < 0.85 ? 0.05 : 0.02); }
   // Passo di Joker da (x, y): restituisce [x, y, fermo]. Lungo muri e auto scivola su un asse alla volta.
   // Attorno agli oggetti tondi gira, anche quando li prende in pieno: sono troppo sottili per la griglia di Odori.
   function move(x, y, mx, my) {
@@ -173,8 +189,8 @@ export function buildCity(scene, CITY, options = {}) {
     if (marks) marks(ctx, (x, y) => [S / 2 + (x - px) * MS * k, S / 2 - (y - py) * MS * k]);
     ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(heading); ctx.fillStyle = '#8a4a2b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 10); ctx.lineTo(0, 5); ctx.lineTo(-9, 10); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
   }
-  const life = createLife(scene, CITY, { inBuilding, streetClear, blocked, nearWall, pathDist, small, ...options });
+  const life = createLife(scene, CITY, { inBuilding, streetClear, blocked, nearWall, pathDist, posts, small, ...options });
   // richiamo unico per fotogramma: alberi, dettagli vicini, ombre a terra e passanti. actor = { x, y } di Joker, facoltativo
   function update(seconds, camera, actor) { updateTrees(seconds, camera); pool.update(camera); shade.update(camera); life.update(seconds, camera, actor); }
-  return { updateTrees: update, agents: life.agents, blocked, near, nearWall, move, inBuilding, streetAt, placeAt, segDist, drawMap, box: CITY.box };
+  return { updateTrees: update, agents: life.agents, blocked, near, nearWall, surface, move, inBuilding, streetAt, placeAt, segDist, drawMap, box: CITY.box };
 }

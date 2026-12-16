@@ -112,11 +112,11 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
     const p = area > 0 ? b.p : b.p.slice().reverse(), h = b.height, sz = (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]), hg = Math.min(GROUND_H, h), church = b.kind === 'chiesa', station = b.kind === 'stazione';
     const wc = new THREE.Color(pick(WALL, hash(bi, 1))).multiplyScalar(0.9 + 0.1 * hash(bi, 3)); if (station) wc.set(0xe2c79a); if (church) wc.set(0xe9dfca); const gc = wc.clone().multiplyScalar(0.9);
     const fi = station ? 3 : Math.floor(hash(bi, 13) * NF), gi = station ? 4 : sz > 500 ? pick([0, 3, 4], hash(bi, 17)) : Math.floor(hash(bi, 17) * GROUNDS.length), st = FLOORS[fi];
-    const levels = Math.max(1, Math.round((h - hg) / FLOOR_H)), lh = (h - hg) / levels, named = signs.filter((q) => q.b === b);
+    const levels = h - hg < 1.5 ? 0 : Math.round((h - hg) / FLOOR_H), lh = levels && (h - hg) / levels, named = signs.filter((q) => q.b === b);
     for (let i = 0; i < p.length; i++) {
       const a = p[i], c = p[(i + 1) % p.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 0.05) continue;
       const m = bays(b, len), ux = (c[0] - a[0]) / len, uy = (c[1] - a[1]) / len, nx = uy, ny = -ux, ry = Math.atan2(uy, ux);
-      wall(out[m ? NF + gi : PLAIN], a, c, 0, hg, m ? m / 2 : len / BAY, 1, gc, 0.76); if (h > hg) wall(out[m ? fi : PLAIN], a, c, hg, h, m ? m / 2 : len / BAY, levels / 2, wc, 0.97);
+      wall(out[m ? NF + gi : PLAIN], a, c, 0, hg, m ? m / 2 : len / BAY, 1, gc, 0.76); if (h > hg) wall(out[m && levels ? fi : PLAIN], a, c, hg, h, m && levels ? m / 2 : len / BAY, levels ? levels / 2 : (h - hg) / BAY, wc, 0.97);
       const mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; if (len < 1.9 || inBuilding(mx + nx * 1.6, my + ny * 1.6) || !nearRoad(mx + nx * 3, my + ny * 3, church ? 45 : 17)) continue;
       fronts++;
       const put = (name, s, y, d, sx = 1, sy = 1, zz = 1, color) => pool.put(name, a[0] + ux * s + nx * d, y, -(a[1] + uy * s + ny * d), ry, sx, sy, zz, color), tint = wc.clone().lerp(new THREE.Color(0xffffff), 0.45).getHex();

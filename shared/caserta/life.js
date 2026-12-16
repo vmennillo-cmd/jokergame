@@ -9,7 +9,7 @@ import { createPeople, createCyclist, createShadows, pigeonParts } from './figur
 const CLOTHES = [0xa84842, 0x35597e, 0xdcd6c6, 0x4b765a, 0xc9963f, 0x675b86, 0x2d3138, 0xbf6f58, 0x8a9aa6], PANTS = [0x2c3442, 0x3f4650, 0x6d5f4d, 0x23262b, 0x56627a, 0x9a8d76];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, m) => Math.max(-m, Math.min(m, v)), move = (v, to, d) => v + clamp(to - v, d);
 
-export function createLife(scene, CITY, { inBuilding, streetClear, blocked, nearWall, pathDist, small, cyclists = true, pigeons = true, seed = 11 }) {
+export function createLife(scene, CITY, { inBuilding, streetClear, blocked, nearWall, pathDist, posts, small, cyclists = true, pigeons = true, seed = 11 }) {
   const m = new THREE.Matrix4(), root = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), s = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color();
   const MAXP = small ? 24 : 48, FAR = scene.fog ? scene.fog.far : 120;   // persone disegnate insieme al massimo, e distanza oltre cui la foschia copre tutto
   function batch(geo, n, mat = paint()) { const b = new THREE.InstancedMesh(geo, mat, n); b.count = 0; b.frustumCulled = false; b.receiveShadow = true; b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); b.tints = new Array(n).fill(0xffffff); b.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(b); return b; }
@@ -33,8 +33,8 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, near
     const st = { x, y, ux, uy, len, keep: narrow ? 0.16 : 0.3, link: [] }, busy = near40(x + ux * len / 2, y + uy * len / 2), gap = busy > 5 ? 8 : busy > 1 ? 16 : 34; // una persona ogni tot metri: di più dove ci sono negozi
     for (const f of [0, 1]) { const X = x + ux * len * f, Y = y + uy * len * f, k = endKey(X, Y); (ends.get(k) || ends.set(k, []).get(k)).push([st, f, X, Y]); }
     for (let n = 0; n * gap < len; n++) { const a = h(n, 1); if (a > 0.7 * Math.min(1, (len - n * gap) / gap + 0.1)) continue; const at = Math.min(len, (n + 0.15 + 0.7 * h(n, 2)) * gap), stand = a < 0.1, e = a > 0.3 ? 1 : 0;
-      let X = x + ux * at, Y = y + uy * at; if (stand) { const o = (narrow ? [0.2] : [0.75, -0.75]).map((v) => v * sd).find((v) => room(X - uy * v, Y + ux * v, 0.3)); if (!o) continue; X -= uy * o; Y += ux * o; } // chi è fermo sta contro il muro o sul ciglio
-      people.push({ st, e, x: X, y: Y, v: 0, join: false, cross: false, back: null, dodge: 0, still: 0, vmax: stand ? 0 : 1 + h(n, 3) * 0.5, yaw: stand ? Math.atan2(uy * sd, ux * sd) : Math.atan2(e ? ux : -ux, e ? -uy : uy), k: 0.93 + 0.13 * h(n, 4), ph: a * 60, coat: tone(pick(CLOTHES, h(n, 5))), pants: tone(pick(PANTS, h(n, 6))), hair: tone(pick([0xffffff, 0xffe2bd, 0xd0c4bb], h(n, 7))), look: 0 }); } }
+      let X = x + ux * at, Y = y + uy * at; if (stand) { const o = (narrow ? [0.2] : [0.75, -0.75]).map((v) => v * sd).find((v) => room(X - uy * v, Y + ux * v, 0.3) && !posts(X, Y).some((q) => Math.hypot(q[0] - X + uy * v, q[1] - Y - ux * v) < q[2] + 0.3)); if (!o) continue; X -= uy * o; Y += ux * o; } // chi è fermo sta contro il muro o sul ciglio
+      people.push({ st, e, x: X, y: Y, v: 0, join: false, cross: false, stay: false, back: null, dodge: 0, still: 0, vmax: stand ? 0 : 1 + h(n, 3) * 0.5, yaw: stand ? Math.atan2(uy * sd, ux * sd) : Math.atan2(e ? ux : -ux, e ? -uy : uy), k: 0.93 + 0.13 * h(n, 4), ph: a * 60, coat: tone(pick(CLOTHES, h(n, 5))), pants: tone(pick(PANTS, h(n, 6))), hair: tone(pick([0xffffff, 0xffe2bd, 0xd0c4bb], h(n, 7))), look: 0 }); } }
   CITY.roads.forEach((r, ri) => { const foot = r.t === 'footway' || r.t === 'path'; if (!foot && !['secondary', 'tertiary', 'residential', 'unclassified', 'pedestrian'].includes(r.t)) return; // sui due marciapiedi, o in mezzo ai percorsi pedonali
     for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 6) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
       const rows = foot ? [[0, 0.5]] : [[r.w / 2 + 1.35, 0.5], [r.w / 2 + 0.85, 0.3]]; // [distanza dal centro, spazio attorno]: la seconda fila serve dove il marciapiede è stretto
@@ -42,28 +42,35 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, near
         for (let d = 0; d <= l + 2; d += 2) { const row = d < l ? rows.findIndex(([o, m]) => { const x = a[0] + ux * d - uy * o * sd, y = a[1] + uy * d + ux * o * sd; return room(x, y, m) && streetClear(x, y, r) && pathDist(x, y) > 1.7; }) : -1; if (row === was) continue;
           if (was >= 0 && d - from >= 5) { const o = rows[was][0] * sd, at = from; strip(a[0] + ux * (at + 0.5) - uy * o, a[1] + uy * (at + 0.5) + ux * o, ux, uy, d - 3 - at, (n, k) => hash(ri * 977 + i + k * 131, n * 2 + (sd > 0 ? 1 : 0) + at), sd, was > 0); } from = d; was = row; } } } });
   // dove si può proseguire dal capo e di un tratto: altri marciapiedi vicini, raggiungibili in linea retta senza tornare indietro
-  function onward(st, e) { if (st.link[e]) return st.link[e]; const x = st.x + st.ux * st.len * e, y = st.y + st.uy * st.len * e, g = e ? 1 : -1, list = [];
+  function onward(st, e) { if (st.link[e]) return st.link[e]; const x = st.x + st.ux * st.len * e, y = st.y + st.uy * st.len * e, g = e ? 1 : -1, list = [], x0 = x + st.uy * g * st.keep, y0 = y - st.ux * g * st.keep; // da dove cammina davvero, un po' a destra dell'asse
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [q, f, X, Y] of ends.get(endKey(x + i * END, y + j * END)) || []) { const dx = X - x, dy = Y - y, d = Math.hypot(dx, dy), h = f ? -1 : 1;
       if (q === st || d > END || (d > 1 && (dx * st.ux + dy * st.uy) * g < -0.3 * d) || (q.ux * st.ux + q.uy * st.uy) * g * h < -0.5) continue;
-      let ok = true, near = 0, cross = false; for (let k = 0.6; k < d && ok; k += 0.6) { const a = x + dx * k / d, b = y + dy * k / d; ok = room(a, b, 0.35) && (pathDist(a, b) > 1.2 || ++near < 9); cross ||= pathDist(a, b, true) < 1.5; } if (ok) list.push([q, 1 - f, cross]); }
+      const x1 = X + q.uy * h * q.keep, y1 = Y - q.ux * h * q.keep; let ok = true, near = 0, cross = false; for (let k = 0.6; k < d && ok; k += 0.6) { const a = x0 + (x1 - x0) * k / d, b = y0 + (y1 - y0) * k / d; ok = room(a, b, 0.35) && (pathDist(a, b) > 1.2 || ++near < 9); cross ||= pathDist(a, b, true) < 1.5; } if (ok) list.push([q, 1 - f, cross]); }
     return st.link[e] = list; }
+  // un lampione, un tronco o un arredo fra p e la sua meta: la meta diventa il fianco dell'ostacolo, dal lato più vicino che sia libero
+  function skirt(p, tx, ty) { const far = Math.hypot(tx - p.x, ty - p.y) || 1, hx = (tx - p.x) / far, hy = (ty - p.y) / far; let best = 2, to = [tx, ty];
+    for (const [x, y, r] of posts(p.x, p.y)) { const a = (x - p.x) * hx + (y - p.y) * hy, o = (x - p.x) * hy - (y - p.y) * hx, w = r + 0.36; if (a < 0.05 || a > best || Math.abs(o) > w) continue; best = a;
+      const at = (s) => [x - s * hy * w, y + s * hx * w], s = o > 0 ? 1 : -1; to = blocked(...at(s)) || nearWall(...at(s), 0.2) ? at(-s) : at(s); }
+    return to; }
   const bodies = createPeople(scene, MAXP);
   const shades = createShadows(scene, MAXP + 24), shadow = shades.put;
 
   function stroll(p, crowd, dt, J) { // un passo avanti: punta un metro e mezzo più in là sul suo tratto e tiene la destra
     let { st } = p; const left = () => p.e ? st.len - (p.x - st.x) * st.ux - (p.y - st.y) * st.uy : (p.x - st.x) * st.ux + (p.y - st.y) * st.uy;
     const jd = Math.hypot(J.x - p.x, J.y - p.y);
-    if (!p.join && left() < 0.5) { const on = onward(st, p.e).filter((o) => !o[2] || jd > 45); if (on.length) { p.back = [st, p.e]; [p.st, p.e, p.cross] = on[Math.floor(rnd() * on.length)]; ({ st } = p); p.join = true; } else p.e = 1 - p.e; }
+    if (p.stay) { p.v = move(p.v, 0, dt * 4); p.x += Math.sin(p.yaw) * p.v * dt; p.y -= Math.cos(p.yaw) * p.v * dt; p.ph += p.v * dt * Math.PI * 2 / 1.38; return; } // in fondo a un marciapiede corto e senza uscite si ferma ad aspettare
+    if (!p.join && left() < 0.5) { const all = onward(st, p.e), on = all.filter((o) => !o[2] || jd > 45); if (!all.length && st.len < 25 && !onward(st, 1 - p.e).length) { p.stay = true; return; } if (on.length) { p.back = [st, p.e]; [p.st, p.e, p.cross] = on[Math.floor(rnd() * on.length)]; ({ st } = p); p.join = true; } else p.e = 1 - p.e; }
     const g = p.e ? 1 : -1, ax = st.ux * g, ay = st.uy * g, ox = p.e ? st.x : st.x + st.ux * st.len, oy = p.e ? st.y : st.y + st.uy * st.len;
     if (p.join && Math.hypot(ox - p.x, oy - p.y) < 0.9) p.join = false;
     const fx = Math.sin(p.yaw), fy = -Math.cos(p.yaw); let side = 0, top = p.vmax;
     for (const o of crowd) { const dx = o.x - p.x, dy = o.y - p.y; if (o === p || Math.abs(dx) > 1.9 || Math.abs(dy) > 1.9) continue; const ahead = dx * fx + dy * fy, right = dx * fy - dy * fx; if (ahead < 0.1 || ahead > 1.9 || Math.abs(right) > 0.5) continue;
       if (o.v > 0.2 && Math.sin(o.yaw) * fx - Math.cos(o.yaw) * fy > 0.3) top = Math.min(top, o.v * 0.92); else side = right > 0 ? -0.5 : 0.5; } // dietro a chi va piano rallenta, gli altri li schiva
     { const dx = J.x - p.x, dy = J.y - p.y, ahead = dx * fx + dy * fy, right = dx * fy - dy * fx; if (ahead > 0 && ahead < 2.8 && Math.abs(right) < 0.8) { side = right > 0 ? -0.85 : 0.85; top *= ahead < 1 && Math.abs(right) < 0.5 ? 0 : 0.5; } }
+    if (top === 0 && p.v < 0.1 && (p.still += dt) > 2) { p.still = 0; p.join = false; p.e = 1 - p.e; } // Joker fermo davanti e nessun lato libero: dopo un po' torna indietro
     // attraversa la pista solo se Joker è lontano: se arriva aspetta sul ciglio, e dopo un po' torna da dove veniva
     if (p.join && p.cross && jd < 40 && pathDist(p.x, p.y, true) > 1.5 && pathDist(p.x + fx, p.y + fy, true) <= 1.5) { top = 0; if ((p.still += dt) > 5) { p.still = 0; p.cross = false; p.st = p.back[0]; p.e = 1 - p.back[1]; } }
     const k = p.join ? 0 : Math.min(st.len, Math.max(0, st.len - left()) + 1.5), at = (o) => [ox + ax * k + ay * o, oy + ay * k - ax * o]; if (side && blocked(...at(st.keep + side))) side = -side;
-    p.dodge += (side - p.dodge) * Math.min(1, dt * 3); const [tx, ty] = at(st.keep + p.dodge), turn = wrap(Math.atan2(tx - p.x, p.y - ty) - p.yaw);
+    p.dodge += (side - p.dodge) * Math.min(1, dt * 3); const [tx, ty] = skirt(p, ...at(st.keep + p.dodge)), turn = wrap(Math.atan2(tx - p.x, p.y - ty) - p.yaw);
     p.yaw += clamp(turn * Math.min(1, dt * 7), 3 * dt); const want = top * Math.max(0.2, Math.cos(turn)); p.v = move(p.v, want, dt * (want < p.v ? 4 : 1.4));
     const x = p.x + Math.sin(p.yaw) * p.v * dt, y = p.y - Math.cos(p.yaw) * p.v * dt; if (!blocked(x, y) || blocked(p.x, p.y)) { p.x = x; p.y = y; if (p.v > 0.1) p.still = 0; } else { p.v = 0; if ((p.still += dt) > 0.6) { p.still = 0; p.join = false; p.e = 1 - p.e; } } // muso contro un ostacolo: torna indietro
     p.ph += p.v * dt * Math.PI * 2 / 1.38;
