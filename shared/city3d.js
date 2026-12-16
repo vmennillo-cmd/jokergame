@@ -10,7 +10,8 @@ import { buildFences } from './caserta/recinti.js?v=14';
 import { createShade } from './caserta/shade.js?v=14';
 import { createLife } from './caserta/life.js?v=14';
 import { landmarks, markLandmarks } from './caserta/luoghi.js?v=14';
-import { markShops } from './caserta/botteghe.js?v=14';
+import { markShops, shopSigns } from './caserta/botteghe.js?v=14';
+import { placeSigns, addSigns } from './caserta/insegne.js?v=14';
 
 // options: cyclists e pigeons = false tolgono le comparse dove bici e piccioni sono già ostacoli del gioco (Corsa)
 export function buildCity(scene, CITY, options = {}) {
@@ -92,7 +93,8 @@ export function buildCity(scene, CITY, options = {}) {
   // distanza da pista e ciclabili (i percorsi pedonali non contano, lì i passanti possono stare) o, con route = true, solo dalla pista
   const pathDist = (x, y, route) => { let d = 9; for (const q of keep.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || []) if (q[2] === 'pista' || (!route && q[2] === 'ciclabile')) d = Math.min(d, segDist(x, y, q[0], q[1])); return d; };
   const wGrid = new Map(); for (const w of buildFences(scene, CITY, { pool })) put(wGrid, Math.min(w[0][0], w[1][0]) - 1, Math.min(w[0][1], w[1][1]) - 1, Math.max(w[0][0], w[1][0]) + 1, Math.max(w[0][1], w[1][1]) + 1, w);
-  buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, nearWall, pathDist, small });
+  const signs = placeSigns(CITY, { buildingAt, roadsAt: (x, y) => rAll.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || [], segDist }); addSigns(scene, CITY, signs);
+  buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, nearWall, pathDist, signs, small });
   let updateTrees, shade;
   { // alberi, lampioni, auto parcheggiate
     const T = CITY.trees.filter((t) => !inBuilding(t[0], t[1])).map((t) => [t[0], t[1]]);
@@ -114,32 +116,23 @@ export function buildCity(scene, CITY, options = {}) {
     const carList = new Map(), common = { pool, clear, inBuilding, streetClear, segDist, blocked, nearWall, pathDist, crossings,
       solid: (x, y, r) => put(oGrid, x - r - 1, y - r - 1, x + r + 1, y + r + 1, [x, y, r]),
       addCar: (c) => { put(cGrid, c[0] - 2.4, c[1] - 2.4, c[0] + 2.4, c[1] + 2.4, c); put(carList, c[0], c[1], c[0], c[1], c); } };
-    landmarks(scene, CITY, common); buildStreets(scene, CITY, common); streetPlates(scene, CITY, common); pool.seal();
+    landmarks(scene, CITY, common); buildStreets(scene, CITY, common); streetPlates(scene, CITY, { inBuilding, signs: [...signs, ...shopSigns] }); pool.seal();
     const paved = new Set(['secondary', 'tertiary', 'residential', 'unclassified']);
     shade = createShade(scene, { radius: small ? 70 : 110, small, buildings: (...b) => within(bGrid, ...b), trees: (...b) => within(tGrid, ...b), cars: (...b) => within(carList, ...b), walls: (...b) => within(wGrid, ...b), roads: (...b) => within(rAll, ...b).filter((q) => paved.has(q[2].t)) });
   }
   for (const r of CITY.roads) if (r.n) for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1]; put(rGrid, Math.min(a[0], b[0]) - 12, Math.min(a[1], b[1]) - 12, Math.max(a[0], b[0]) + 12, Math.max(a[1], b[1]) + 12, [a, b, r.n]); }
-  function inBuilding(x, y) {
-    const list = bGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (!list) return false;
+  function inBuilding(x, y) { return !!buildingAt(x, y); }
+  function buildingAt(x, y) {
+    const list = bGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (!list) return null;
     for (const b of list) { const bx = b.box; if (x < bx[0] || x > bx[2] || y < bx[1] || y > bx[3]) continue; const p = b.p; let ins = false;
       for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) ins = !ins;
-      if (ins) return true; }
-    return false;
+      if (ins) return b; }
+    return null;
   }
   function segDist(x, y, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); const ex = x - a[0] - dx * t, ey = y - a[1] - dy * t; return Math.sqrt(ex * ex + ey * ey); }
   // vero se il punto non cade sulla carreggiata di un'altra strada (per non piantare alberi e persone agli incroci)
   // cars = true: contano solo le carreggiate (il cordolo corre anche accanto alla ciclabile)
   function streetClear(x, y, own, cars) { const l = rAll.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (l) for (const q of l) if (q[2] !== own && !(cars && FOOT[q[2].t]) && segDist(x, y, q[0], q[1]) < q[2].w / 2 + 0.6) return false; return true; }
-  { const COLS = 8, CW = 256, CH = 56, rows = Math.ceil(CITY.places.length / COLS), P = [], V = [], SIGN = ['#a8463c', '#2f6b4f', '#2d4f7a', '#3a3a3a', '#8a5a2b'];
-    const t = tex(COLS * CW, rows * CH, (g) => { g.textAlign = 'center'; g.textBaseline = 'middle'; CITY.places.forEach((p, i) => { const x = (i % COLS) * CW, y = Math.floor(i / COLS) * CH;
-      g.fillStyle = SIGN[i % SIGN.length]; g.fillRect(x + 2, y + 2, CW - 4, CH - 4); g.fillStyle = '#fff'; let fs = 26; g.font = `700 ${fs}px system-ui,sans-serif`; while (g.measureText(p[2]).width > CW - 20 && fs > 12) { fs -= 2; g.font = `700 ${fs}px system-ui,sans-serif`; } g.fillText(p[2], x + CW / 2, y + CH / 2 + 1); }); });
-    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    CITY.places.forEach((p, i) => { const l = rAll.get(key(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL))); let best = 60, nx = 0, ny = 0; if (l) for (const q of l) { const a = q[0], b = q[1], dx = b[0] - a[0], dy = b[1] - a[1], tt = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), cx = a[0] + dx * tt - p[0], cy = a[1] + dy * tt - p[1], d = Math.hypot(cx, cy); if (d < best && d > 0.5) { best = d; nx = cx / d; ny = cy / d; } }
-      if (best >= 60) return; let x = p[0], y = p[1], n = 0; while (inBuilding(x, y) && n++ < 40) { x += nx * 0.5; y += ny * 0.5; } if (n === 0 || n > 40) return; x += nx * 0.2; y += ny * 0.2;
-      const tx = -ny * 1.5, ty = nx * 1.5, u0 = (i % COLS) / COLS, u1 = u0 + 1 / COLS, v1 = 1 - Math.floor(i / COLS) / rows, v0 = v1 - 1 / rows, X = [[x - tx, 3.0, -(y - ty), u0, v0], [x + tx, 3.0, -(y + ty), u1, v0], [x + tx, 3.66, -(y + ty), u1, v1], [x - tx, 3.66, -(y - ty), u0, v1]];
-      for (const j of [0, 1, 2, 0, 2, 3]) { P.push(X[j][0], X[j][1], X[j][2]); V.push(X[j][3], X[j][4]); } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); g.computeVertexNormals();
-    scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true }))); window.__signs = P.length / 18; }
   function blocked(x, y) { if (inBuilding(x, y)) return true; const list = cGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL)));
     if (list) for (const c of list) { const dx = x - c[0], dy = y - c[1], along = dx * c[2] + dy * c[3], side = -dx * c[3] + dy * c[2]; if (Math.abs(along) < 2.25 && Math.abs(side) < 1.05) return true; }
     return near(x, y, 0.15); }

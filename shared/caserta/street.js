@@ -72,14 +72,17 @@ export function buildStreets(scene, CITY, { pool, solid, clear, inBuilding, stre
 }
 
 // Targhe con i nomi veri delle vie (OpenStreetMap), appese al primo muro vicino ai capi della strada.
-export function streetPlates(scene, CITY, { inBuilding }) {
+// Le targhe stanno sopra portoni e tende (fino a 2,92 m) e sotto le mensole dei balconi (da 3,27 m), lontano dalle insegne e dai pluviali: così si leggono sempre
+export function streetPlates(scene, CITY, { inBuilding, signs }) {
   const names = [...new Set(CITY.roads.filter((r) => r.n && r.t !== 'service').map((r) => r.n))], COLS = 8, W = 256, H = 64, rows = Math.ceil(names.length / COLS), P = [], V = [], done = new Map();
   const map = texture(COLS * W, rows * H, (g) => { g.textAlign = 'center'; g.textBaseline = 'middle'; names.forEach((n, i) => { const x = (i % COLS) * W, y = Math.floor(i / COLS) * H; g.fillStyle = '#eeeae0'; g.fillRect(x + 2, y + 2, W - 4, H - 4); g.strokeStyle = '#5b6064'; g.lineWidth = 3; g.strokeRect(x + 7, y + 7, W - 14, H - 14); g.fillStyle = '#24292d'; g.font = '600 27px Georgia,serif'; const f = Math.max(11, Math.min(27, Math.floor(27 * (W - 30) / g.measureText(n.toUpperCase()).width))); if (f < 27) g.font = `600 ${f}px Georgia,serif`; g.fillText(n.toUpperCase(), x + W / 2, y + H / 2 + 1); }); }, { repeat: false });
-  const hang = (n, x, y, dx, dy) => { if (done.get(n)?.some((q) => Math.hypot(q[0] - x, q[1] - y) < 40)) return; let d = 0; while (d < 9 && !inBuilding(x + dx * d, y + dy * d)) d += 0.6; if (d >= 9 || d < 1.2) return; d -= 0.6; while (!inBuilding(x + dx * d, y + dy * d)) d += 0.1; d -= 0.16; const e = [x + dx * d, y + dy * d]; // servono 1,3 m di muro piano
-    const tx = dy, ty = -dx; for (const s of [-0.62, 0.62]) if (!inBuilding(e[0] + tx * s + dx * 0.4, e[1] + ty * s + dy * 0.4) || inBuilding(e[0] + tx * s - dx * 0.05, e[1] + ty * s - dy * 0.05)) return;
+  const hang = (n, x, y, dx, dy, half) => { if (done.get(n)?.some((q) => Math.hypot(q[0] - x, q[1] - y) < 40)) return; let d = 0; while (d < 9 && !inBuilding(x + dx * d, y + dy * d)) d += 0.6; if (d >= 9 || d < 1.2) return; d -= 0.6; while (!inBuilding(x + dx * d, y + dy * d)) d += 0.02; d -= 0.09; const e = [x + dx * d, y + dy * d];
+    const tx = dy, ty = -dx; for (const s of [-half, half]) if (!inBuilding(e[0] + tx * s + dx * 0.4, e[1] + ty * s + dy * 0.4) || inBuilding(e[0] + tx * s - dx * 0.05, e[1] + ty * s - dy * 0.05)) return; // serve un muro piano
+    if (signs.some((q) => Math.hypot(q.x - e[0], q.y - e[1]) < q.w / 2 + 0.75)) return;
     const l = done.get(n) || done.set(n, []).get(n); if (l.some((q) => Math.hypot(q[0] - e[0], q[1] - e[1]) < 45)) return; l.push(e); const i = names.indexOf(n), u = (i % COLS) / COLS, v = 1 - Math.floor(i / COLS) / rows, U = u + 1 / COLS, v0 = v - 1 / rows;
-    const X = [[-0.6, 2.62, u, v0], [0.6, 2.62, U, v0], [0.6, 2.92, U, v], [-0.6, 2.92, u, v]]; for (const j of [0, 1, 2, 0, 2, 3]) { const q = X[j]; P.push(e[0] + tx * q[0], q[1], -(e[1] + ty * q[0])); V.push(q[2], q[3]); } };
-  for (const r of CITY.roads) if (r.n && r.t !== 'service') for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 8) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; for (let d = 4; d < l - 2; d += 4) { hang(r.n, a[0] + ux * d, a[1] + uy * d, -uy, ux); hang(r.n, a[0] + ux * d, a[1] + uy * d, uy, -ux); } }
+    const X = [[-0.6, 2.93, u, v0], [0.6, 2.93, U, v0], [0.6, 3.23, U, v], [-0.6, 3.23, u, v]]; for (const j of [0, 1, 2, 0, 2, 3]) { const q = X[j]; P.push(e[0] + tx * q[0], q[1], -(e[1] + ty * q[0])); V.push(q[2], q[3]); } };
+  // prima dove ci sono 1,8 m di muro; alle vie rimaste senza targa ne bastano 1,3
+  for (const half of [0.92, 0.62]) { const named = new Set(done.keys()); for (const r of CITY.roads) if (r.n && r.t !== 'service' && !named.has(r.n)) for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 8) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; for (let d = 4; d < l - 2; d += 4) { hang(r.n, a[0] + ux * d, a[1] + uy * d, -uy, ux, half); hang(r.n, a[0] + ux * d, a[1] + uy * d, uy, -ux, half); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map })));
   return P.length / 18;
 }

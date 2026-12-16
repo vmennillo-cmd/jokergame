@@ -5,6 +5,8 @@ import { hash, pick, texture, merge, box, rod, paint } from './kit.js?v=14';
 import { shopKinds, shopfront } from './botteghe.js?v=14';
 
 const GROUND_H = 3.3, FLOOR_H = 3.1, BAY = 3.2;
+// campate di una parete lunga len: nessuna sulle costruzioni piccole e sul santuario. Nelle pari ci sono vetrine e finestre, nelle dispari portoni e serrande
+export const bays = (b, len) => (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) < 60 || b.kind === 'chiesa' || len < 1.9 ? 0 : Math.max(1, Math.round(len / BAY));
 const WALL = [0xecd39a, 0xe6c388, 0xe0b08d, 0xeee2cc, 0xdcbba6, 0xe6b976, 0xd9cdb8, 0xeedba9, 0xd2b794, 0xebe6d8], ROOF = [0xa5644a, 0x9a8f85, 0xb07a5c, 0x8f8a84];
 const CLOTH = [0x9b3b32, 0x2f5f49, 0x33527a, 0xd8ccb0, 0xb98432, 0x6d3a3f];
 // portoni e vetrine per campata doppia: [metà sinistra, metà destra]
@@ -67,7 +69,7 @@ function window0(g, i) { g.fillStyle = '#e6dfd0'; g.fillRect(74, 62, 108, 124); 
 function shutter(g) { g.fillStyle = '#6d7175'; g.fillRect(24, 56, 208, 200); const q = g.createLinearGradient(0, 62, 0, 256); q.addColorStop(0, '#7f858a'); q.addColorStop(1, '#a0a5a8'); g.fillStyle = q; g.fillRect(31, 62, 194, 194); for (let y = 64; y < 256; y += 8) { g.fillStyle = 'rgba(0,0,0,.24)'; g.fillRect(31, y, 194, 2); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(31, y + 2, 194, 1.5); } g.fillStyle = '#44484b'; g.fillRect(112, 240, 32, 7); }
 
 // Ogni edificio: pareti rivolte fuori (una sola faccia), tetto, e i volumi sulle facciate che danno sulla strada.
-export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, nearWall, pathDist, small }) {
+export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, nearWall, pathDist, signs, small }) {
   const K = small ? 1 : 2, opts = { anisotropy: small ? 4 : 8 };
   const floors = FLOORS.map((st, i) => texture(512 * K, 512 * K, (g) => { g.scale(K, K); plaster(g, 512, 512, i * 11); for (let v = 0; v < 4; v++) { g.save(); g.translate((v % 2) * 256, v > 1 ? 256 : 0); bay(g, st, v); g.restore(); } }, opts));
   const grounds = GROUNDS.map((pair, i) => texture(512 * K, 256 * K, (g) => { g.scale(K, K); plaster(g, 512, 256, 70 + i * 13); g.strokeStyle = 'rgba(80,66,48,.2)'; g.lineWidth = 2; for (let y = 40; y < 225; y += 37) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
@@ -91,7 +93,7 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
   for (const x of [-1.36, 1.36]) cloth.push([rod([x, 2.4, 0.04], [x, 2.5, 1.04], 0.018, 5), 0x85898c]); // bracci
   pool.kind('tenda', merge(cloth), paint());
   pool.kind('lanterna', merge([[box(0.05, 0.05, 0.36, 0, 2.62, 0.18), 0x2b2d2f], [box(0.18, 0.26, 0.18, 0, 2.45, 0.36), 0xf3e2b0], [box(0.24, 0.05, 0.24, 0, 2.6, 0.36), 0x2b2d2f], [box(0.2, 0.04, 0.2, 0, 2.31, 0.36), 0x2b2d2f]]), paint());
-  pool.kind('pluviale', merge([[rod([0, 0.1, 0.09], [0, 1, 0.09], 0.05, 6), 0x8d7a68]]), paint());
+  pool.kind('pluviale', merge([[rod([0, 0, 0.09], [0, 1, 0.09], 0.05, 6), 0x8d7a68]]), paint());
   pool.kind('clima', merge([[box(0.78, 0.54, 0.28, 0, 0, 0.2), 0xe6e4dd], [new THREE.CylinderGeometry(0.2, 0.2, 0.02, 12).rotateX(Math.PI / 2).translate(-0.12, 0, 0.35), 0x6f7375]]), paint());
   pool.kind('vaso', merge([[new THREE.CylinderGeometry(0.15, 0.1, 0.22, 8).translate(0, 0.11, 0), 0xb26a45], [new THREE.IcosahedronGeometry(0.22, 0).scale(1, 0.85, 1).translate(0, 0.36, 0), 0x5d8347], [new THREE.IcosahedronGeometry(0.08, 0).translate(0.1, 0.5, 0.08), 0xc9525a], [new THREE.IcosahedronGeometry(0.07, 0).translate(-0.1, 0.46, 0.1), 0xd9697a]]), paint());
 
@@ -107,13 +109,13 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
   CITY.bld.forEach((b, bi) => {
     // giro antiorario: la destra del verso di marcia è l'esterno
     let area = 0; b.p.forEach((q, i) => { const r = b.p[(i + 1) % b.p.length]; area += q[0] * r[1] - r[0] * q[1]; });
-    const p = area > 0 ? b.p : b.p.slice().reverse(), h = b.height, sz = (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]), tiny = sz < 60, hg = Math.min(GROUND_H, h), church = b.kind === 'chiesa', station = b.kind === 'stazione';
+    const p = area > 0 ? b.p : b.p.slice().reverse(), h = b.height, sz = (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]), hg = Math.min(GROUND_H, h), church = b.kind === 'chiesa', station = b.kind === 'stazione';
     const wc = new THREE.Color(pick(WALL, hash(bi, 1))).multiplyScalar(0.9 + 0.1 * hash(bi, 3)); if (station) wc.set(0xe2c79a); if (church) wc.set(0xe9dfca); const gc = wc.clone().multiplyScalar(0.9);
     const fi = station ? 3 : Math.floor(hash(bi, 13) * NF), gi = station ? 4 : sz > 500 ? pick([0, 3, 4], hash(bi, 17)) : Math.floor(hash(bi, 17) * GROUNDS.length), st = FLOORS[fi];
-    const levels = Math.max(1, Math.round((h - hg) / FLOOR_H)), lh = (h - hg) / levels;
+    const levels = Math.max(1, Math.round((h - hg) / FLOOR_H)), lh = (h - hg) / levels, named = signs.filter((q) => q.b === b);
     for (let i = 0; i < p.length; i++) {
       const a = p[i], c = p[(i + 1) % p.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 0.05) continue;
-      const m = tiny || church || len < 1.9 ? 0 : Math.max(1, Math.round(len / BAY)), ux = (c[0] - a[0]) / len, uy = (c[1] - a[1]) / len, nx = uy, ny = -ux, ry = Math.atan2(uy, ux);
+      const m = bays(b, len), ux = (c[0] - a[0]) / len, uy = (c[1] - a[1]) / len, nx = uy, ny = -ux, ry = Math.atan2(uy, ux);
       wall(out[m ? NF + gi : PLAIN], a, c, 0, hg, m ? m / 2 : len / BAY, 1, gc, 0.76); if (h > hg) wall(out[m ? fi : PLAIN], a, c, hg, h, m ? m / 2 : len / BAY, levels / 2, wc, 0.97);
       const mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; if (len < 1.9 || inBuilding(mx + nx * 1.6, my + ny * 1.6) || !nearRoad(mx + nx * 3, my + ny * 3, church ? 45 : 17)) continue;
       fronts++;
@@ -121,13 +123,13 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
       if (h > 4.5) put('cornice', len / 2, h + 0.02, 0, len + 0.3, 1, 1, tint); if (h > hg + 1) put('fascia', len / 2, hg, 0, len, 1, 1, tint);
       if (church) { const n = Math.max(1, Math.round(len / 7)), front = len < 30; put('zoccolo', len / 2, 0, 0, len); for (let k = 0; k < n; k++) { const s = (k + 0.5) * len / n, mid = front && k === (n >> 1); if (mid) { put('portale', s, 0, 0, 1.7, 1.6, 1.3); put('portone', s, 0, 0, 1.7, 1.6, 1); } put('finestrone', s, mid ? 6.6 : 4.6, 0, 1.1, 1.15, 1); put('portale', s, mid ? 6.6 : 4.6, 0, 1.1, 1.15, 0.7); } continue; }
       if (!m) { put('zoccolo', len / 2, 0, 0, len); continue; }
-      const bw = len / m, gk = bw / BAY; if (len > 7 && h > 5) put('pluviale', 0.25, 0, 0, 1, h - 0.3, 1);
+      const bw = len / m, gk = bw / BAY; if (len > 7 && h > 5) put('pluviale', 0.1, 0, 0, 1, h - 0.3, 1); // nella striscia di muro fra lo spigolo e la vetrina
       for (let k = 0; k < m; k++) { const s = (k + 0.5) * bw, kind = GROUNDS[gi][k % 2], r = hash(bi * 31 + i, k + 40), own = b.shops?.find((q) => Math.hypot(a[0] + ux * s - q.at[0], a[1] + uy * s - q.at[1]) < 1.2);
         if (own) shopfront(own, put, s, len);
         else if ([0.2, 0.9].some((o) => nearWall(a[0] + ux * s + nx * o, a[1] + uy * s + ny * o, 0.4))) { /* un muro davanti copre il piano terra: portali, vasi e tende lo bucherebbero */ }
         else if (kind === 'door') { put('portale', s, 0, 0, gk, 1, 1); if (r < 0.35) put('lanterna', s + 1.15 * gk, 0, 0); if (r > 0.72) for (const at of [s - 1.12 * gk, s + 1.12 * gk]) if (pathDist(a[0] + ux * at + nx * 0.26, a[1] + uy * at + ny * 0.26) > 1.1) put('vaso', at, 0, 0.26); } // i vasi mai sulla pista
         else if (kind === 'window' || kind === 'shutter') { if (kind === 'window') put('zoccolo', s, 0, 0, bw); else { put('zoccolo', s - bw * 0.455, 0, 0, bw * 0.09); put('zoccolo', s + bw * 0.455, 0, 0, bw * 0.09); } }
-        else if (r < 0.5 && !b.sign?.(a[0] + ux * s, a[1] + uy * s)) { const cc = pick(CLOTH, hash(bi, 23)); put('tenda', s, 0, 0, gk * 0.88, 1, 1, cc); }
+        else if (r < 0.5 && !b.sign?.(a[0] + ux * s, a[1] + uy * s) && !named.some((q) => Math.hypot(a[0] + ux * s - q.x, a[1] + uy * s - q.y) < 3)) { const cc = pick(CLOTH, hash(bi, 23)); put('tenda', s, 0, 0, gk * 0.88, 1, 1, cc); }
         for (let f = 0; f < levels; f++) { const y = hg + f * lh, rr = hash(bi * 17 + i, k * 9 + f);
           if (st.balcony && !station) { const w = ((st.wide ? 132 : 74) + 80) / 256 * bw; put('balcone', s, y + 0.35, 0, w, 1, 1); put('ringhiera', s, y + 0.38, 0, w, 1, 1); if (rr < 0.28) { put('vaso', s - w * 0.33, y + 0.42, 0.62, 0.9); if (rr < 0.12) put('vaso', s + w * 0.3, y + 0.42, 0.6, 0.8); } }
           else if (rr > 0.9) put('clima', s + bw * 0.36, y + 0.55, 0); } }

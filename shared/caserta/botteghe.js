@@ -10,6 +10,7 @@ const SHOPS = [
   { name: 'canino', at: [-378.3, -662], frame: '#183b32', goods: pastificio },
 ];
 const SIGN = [3.6, 0.9]; // larghezza e altezza delle insegne in metri, nelle proporzioni dei file (4:1)
+export const shopSigns = SHOPS.map((s) => ({ x: s.at[0], y: s.at[1], w: SIGN[0] })); // per non appendere altro lì sopra
 
 export function markShops(CITY, segDist) {
   for (const s of SHOPS) { const b = CITY.bld.find((q) => q.p.some((a, i) => segDist(...s.at, a, q.p[(i + 1) % q.p.length]) < 0.4)); if (b && !b.shops?.includes(s)) (b.shops ||= []).push(s); }
