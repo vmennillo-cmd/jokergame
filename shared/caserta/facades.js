@@ -1,7 +1,7 @@
 // Facciate di Caserta: intonaci, persiane, portoni e vetrine disegnati; balconi, portali, tende e cornicioni in volume.
 // La pianta degli edifici viene da OpenStreetMap. Colori, aperture e negozi senza nome sono una ricostruzione indicativa.
 import * as THREE from '../three.module.min.js';
-import { hash, pick, texture, merge, box, rod, paint } from './kit.js?v=13';
+import { hash, pick, texture, merge, box, rod, paint } from './kit.js?v=14';
 
 const GROUND_H = 3.3, FLOOR_H = 3.1, BAY = 3.2;
 const WALL = [0xecd39a, 0xe6c388, 0xe0b08d, 0xeee2cc, 0xdcbba6, 0xe6b976, 0xd9cdb8, 0xeedba9, 0xd2b794, 0xebe6d8], ROOF = [0xa5644a, 0x9a8f85, 0xb07a5c, 0x8f8a84];

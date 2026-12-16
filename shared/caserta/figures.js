@@ -1,6 +1,6 @@
 // Persone, ciclisti e piccioni in pochi triangoli. Davanti = +Z, misure in metri, zampe e scarpe a quota zero.
 import * as THREE from '../three.module.min.js';
-import { merge, box, tube, rod, paint } from './kit.js?v=13';
+import { merge, box, tube, rod, paint } from './kit.js?v=14';
 
 const limb = (r0, r1, h, n = 7) => new THREE.CylinderGeometry(r0, r1, h, n).translate(0, -h / 2, 0);
 export const THIGH = 0.43, SHIN = 0.41, HIP = 0.9;

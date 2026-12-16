@@ -1,7 +1,7 @@
 // Ombre a terra di edifici, alberi e auto, con contatto lungo i muri, tombini e rappezzi.
 // Il suolo è coperto da tessere disegnate una volta sola quando Joker si avvicina: una tessera per fotogramma.
 import * as THREE from '../three.module.min.js';
-import { hash } from './kit.js?v=13';
+import { hash } from './kit.js?v=14';
 
 const SIZE = 48, SX = -0.367, SY = 0.267;             // scostamento dell'ombra per metro di altezza (stesso sole di stage.js)
 export function createShade(scene, { buildings, roads, trees, cars, radius, small }) {

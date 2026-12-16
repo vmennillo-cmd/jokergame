@@ -1,12 +1,18 @@
 // Cordoli, auto in sosta, lampioni, segnali e arredo. Posizione di strade e attraversamenti da OpenStreetMap; l'arredo è indicativo.
 import * as THREE from '../three.module.min.js';
-import { hash, pick, texture, merge, box, tube, rod, paint } from './kit.js?v=13';
+import { hash, pick, texture, merge, box, tube, rod, paint } from './kit.js?v=14';
 
 function wedge() { // cordolo: faccia verso la strada alta 8 cm, poi scende verso il marciapiede (Joker cammina a quota zero)
-  const g = new THREE.BufferGeometry(), y = 0.085, P = [], q = (a, b, c, d) => P.push(...a, ...b, ...c, ...a, ...c, ...d);
-  q([-0.5, 0, 0], [0.5, 0, 0], [0.5, y, 0.02], [-0.5, y, 0.02]); q([-0.5, y, 0.02], [0.5, y, 0.02], [0.5, y, -0.2], [-0.5, y, -0.2]); q([-0.5, y, -0.2], [0.5, y, -0.2], [0.5, 0, -0.55], [-0.5, 0, -0.55]);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(), y = 0.085, P = [], U = [], q = (a, b, c, d, v, w) => { P.push(...a, ...b, ...c, ...a, ...c, ...d); U.push(0, v, 1, v, 1, w, 0, v, 1, w, 0, w); };
+  q([-0.5, 0, 0], [0.5, 0, 0], [0.5, y, 0.02], [-0.5, y, 0.02], 1, 0.875); q([-0.5, y, 0.02], [0.5, y, 0.02], [0.5, y, -0.2], [-0.5, y, -0.2], 0.875, 0.547); q([-0.5, y, -0.2], [0.5, y, -0.2], [0.5, 0, -0.55], [-0.5, 0, -0.55], 0.547, 0);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g;
 }
+// in alto il granito del cordolo (faccia e bordo), in basso le lastre del marciapiede a cui si raccorda
+const kerbstone = () => texture(256, 128, (g) => {
+  g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 256, 58); g.fillStyle = '#8f8a80'; g.fillRect(0, 56, 256, 72);
+  for (let c = 0; c < 5; c++) { const s = 214 + Math.floor(hash(c, 23) * 34); g.fillStyle = `rgb(${s},${s - 3},${s - 9})`; g.fillRect(c * 51.2 + 1, 58, 49.4, 70); }
+  for (let i = 0; i < 2400; i++) { g.fillStyle = hash(i, 13) < 0.6 ? 'rgba(60,54,46,.15)' : 'rgba(255,255,255,.3)'; g.fillRect(hash(i, 11) * 256, hash(i, 12) * 128, 1.5, 1.5); }
+}, { anisotropy: 8 });
 const extrude = (pts, w) => { const s = new THREE.Shape(); pts.forEach((p, i) => s[i ? 'lineTo' : 'moveTo'](p[0], p[1])); return new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 1 }).translate(0, 0, -w / 2); };
 export function carParts() { // utilitaria a due volumi, muso verso +X: scocca (colore a istanza), vetri e dettagli
   const body = merge([
@@ -22,7 +28,7 @@ const PAINT = [0xd9dadb, 0x2b2f36, 0x8d9299, 0x9f2b2c, 0x2f5479, 0xefeee9, 0x555
 
 export function buildStreets(scene, CITY, { pool, solid, clear, inBuilding, streetClear, segDist, blocked, addCar, box4 }) {
   const { body, trim } = carParts();
-  pool.kind('cordolo', wedge(), new THREE.MeshLambertMaterial({ color: 0xcfcabd }));
+  pool.kind('cordolo', wedge(), new THREE.MeshLambertMaterial({ color: 0xcfcabd, map: kerbstone() }));
   pool.kind('auto', body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.15 })); pool.kind('auto2', trim, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
   pool.kind('lampione', merge([[tube(0.15, 0.11, 0.7, 0, 0, 0), 0x32383b], [tube(0.07, 0.05, 5.3, 0, 0.7, 0), 0x3b4246], [rod([0, 5.95, 0], [0, 6.2, 1.1], 0.035), 0x3b4246], [box(0.24, 0.1, 0.62, 0, 6.2, 1.25), 0x2c3134], [box(0.18, 0.03, 0.5, 0, 6.14, 1.25), 0xf4ecd2]]), paint());
   pool.kind('paletto', merge([[tube(0.06, 0.055, 0.82, 0, 0, 0), 0x3a4144], [tube(0.065, 0.065, 0.07, 0, 0.64, 0), 0xe7e2d3], [new THREE.SphereGeometry(0.075, 8, 5).translate(0, 0.86, 0), 0x3a4144]]), paint());

@@ -3,12 +3,12 @@
 // e restituisce le funzioni per muoversi in città e disegnare la mappa.
 import {addTrees} from '../games/passeggiata/trees.js?v=11';
 import * as THREE from './three.module.min.js';
-import { hash, texture, createPool } from './caserta/kit.js?v=13';
-import { buildFacades } from './caserta/facades.js?v=13';
-import { buildStreets, streetPlates } from './caserta/street.js?v=13';
-import { createShade } from './caserta/shade.js?v=13';
-import { createLife } from './caserta/life.js?v=13';
-import { landmarks, markLandmarks } from './caserta/luoghi.js?v=13';
+import { hash, texture, createPool } from './caserta/kit.js?v=14';
+import { buildFacades } from './caserta/facades.js?v=14';
+import { buildStreets, streetPlates } from './caserta/street.js?v=14';
+import { createShade } from './caserta/shade.js?v=14';
+import { createLife } from './caserta/life.js?v=14';
+import { landmarks, markLandmarks } from './caserta/luoghi.js?v=14';
 
 // options: cyclists e pigeons = false tolgono le comparse dove bici e piccioni sono già ostacoli del gioco (Corsa)
 export function buildCity(scene, CITY, options = {}) {
@@ -36,7 +36,7 @@ export function buildCity(scene, CITY, options = {}) {
     const pave = (a, b, w, y, c) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.05) return; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, e = w / 2; col.setHex(c); const v = [[-e, e], [-e, -e], [l + e, -e], [l + e, e]]; // [lungo, di lato]
       for (const i of [0, 1, 2, 0, 2, 3]) { const [d, o] = v[i]; SP.push(a[0] + ux * d - uy * o, y, -(a[1] + uy * d + ux * o)); SC.push(col.r, col.g, col.b); SV.push(d / 1.6, o / 1.6); } };
     for (const r of CITY.roads) if (!FOOT[r.t] && r.t !== 'service') for (let i = 0; i + 1 < r.p.length; i++) { pave(r.p[i], r.p[i + 1], r.w + 4.4, 0.012, 0xcfc9bb); quad(r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], r.w + 0.5, 0.016, 0x8e8b84); }
-    for (const r of CITY.roads) { const k = FOOT[r.t] || [0x5f6368, 0.02]; for (let i = 0; i + 1 < r.p.length; i++) quad(r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], r.t === 'cycleway' ? 1.7 : r.w, k[1], k[0], r.t === 'cycleway' ? 0.3 : 1); }
+    for (const r of CITY.roads) { const k = FOOT[r.t] || [0x5f6368, 0.02], stone = r.t === 'footway' || r.t === 'pedestrian'; for (let i = 0; i + 1 < r.p.length; i++) if (stone) pave(r.p[i], r.p[i + 1], r.w, k[1], k[0]); else quad(r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], r.t === 'cycleway' ? 1.7 : r.w, k[1], k[0], r.t === 'cycleway' ? 0.3 : 1); }
     for (const r of CITY.roads) if (r.t === 'secondary' || r.t === 'tertiary') { let acc = 0;
       for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
         for (let d = (8 - acc % 8) % 8; d + 3 < l; d += 8) quad(a[0] + ux * d, a[1] + uy * d, a[0] + ux * (d + 3), a[1] + uy * (d + 3), 0.14, 0.04, 0xe6e2d6, 0); acc += l; } }
@@ -101,15 +101,15 @@ export function buildCity(scene, CITY, options = {}) {
       x,y:0,z:-y,kind:hash(i,8)<.14?'cypress':'oak',size
     })),true,radius);
     // niente auto sopra la pista, le ciclabili o i passaggi pedonali
-    const keep = new Map(), keepSeg = (p, walk) => { for (let i = 0; i + 1 < p.length; i++) put(keep, Math.min(p[i][0], p[i + 1][0]) - 4, Math.min(p[i][1], p[i + 1][1]) - 4, Math.max(p[i][0], p[i + 1][0]) + 4, Math.max(p[i][1], p[i + 1][1]) + 4, [p[i], p[i + 1], walk]); };
-    keepSeg(CITY.route); for (const r of CITY.roads) if (FOOT[r.t]) keepSeg(r.p, r.t !== 'cycleway');
+    const keep = new Map(), keepSeg = (p, kind) => { for (let i = 0; i + 1 < p.length; i++) put(keep, Math.min(p[i][0], p[i + 1][0]) - 4, Math.min(p[i][1], p[i + 1][1]) - 4, Math.max(p[i][0], p[i + 1][0]) + 4, Math.max(p[i][1], p[i + 1][1]) + 4, [p[i], p[i + 1], kind]); };
+    keepSeg(CITY.route, 'pista'); for (const r of CITY.roads) if (FOOT[r.t]) keepSeg(r.p, r.t === 'cycleway' ? 'ciclabile' : 'a piedi');
     const clear = (x, y) => { const l = keep.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (l) for (const q of l) if (segDist(x, y, q[0], q[1]) < 3.4) return false; return true; };
     const carList = new Map(), common = { pool, clear, inBuilding, streetClear, segDist, blocked, box4: (a, b, c, d) => within(rAll, a, b, c, d),
-      solid: (x, y, r) => put(oGrid, x - r, y - r, x + r, y + r, [x, y, r]),
+      solid: (x, y, r) => put(oGrid, x - r - 1, y - r - 1, x + r + 1, y + r + 1, [x, y, r]),
       addCar: (c) => { put(cGrid, c[0] - 2.4, c[1] - 2.4, c[0] + 2.4, c[1] + 2.4, c); put(carList, c[0], c[1], c[0], c[1], c); } };
     landmarks(scene, CITY, common); buildStreets(scene, CITY, common); streetPlates(scene, CITY, common); pool.seal();
-    // distanza da pista e ciclabili: i percorsi pedonali non contano, lì i passanti possono stare
-    pathDist = (x, y) => { let d = 9; for (const q of keep.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || []) if (!q[2]) d = Math.min(d, segDist(x, y, q[0], q[1])); return d; };
+    // distanza da pista e ciclabili (i percorsi pedonali non contano, lì i passanti possono stare) o, con route = true, solo dalla pista
+    pathDist = (x, y, route) => { let d = 9; for (const q of keep.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || []) if (q[2] === 'pista' || (!route && q[2] === 'ciclabile')) d = Math.min(d, segDist(x, y, q[0], q[1])); return d; };
     const paved = new Set(['secondary', 'tertiary', 'residential', 'unclassified']);
     shade = createShade(scene, { radius: small ? 70 : 110, small, buildings: (...b) => within(bGrid, ...b), trees: (...b) => within(tGrid, ...b), cars: (...b) => within(carList, ...b), roads: (...b) => within(rAll, ...b).filter((q) => paved.has(q[2].t)) });
   }
@@ -137,7 +137,25 @@ export function buildCity(scene, CITY, options = {}) {
     scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }))); window.__signs = P.length / 18; }
   function blocked(x, y) { if (inBuilding(x, y)) return true; const list = cGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL)));
     if (list) for (const c of list) { const dx = x - c[0], dy = y - c[1], along = dx * c[2] + dy * c[3], side = -dx * c[3] + dy * c[2]; if (Math.abs(along) < 2.25 && Math.abs(side) < 1.05) return true; }
-    const fixed = oGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (fixed) for (const o of fixed) if (Math.hypot(x - o[0], y - o[1]) < o[2] + 0.15) return true; return false; }
+    return near(x, y, 0.15); }
+  // vero se entro m metri (al massimo 1) c'è un oggetto tondo: paletti, cestini, panchine, fioriere, edicola
+  function near(x, y, m) { return !!roundAt(x, y, m); }
+  function roundAt(x, y, m) { const l = oGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (l) for (const o of l) if (Math.hypot(x - o[0], y - o[1]) < o[2] + m) return o; return null; }
+  // Passo di Joker da (x, y): restituisce [x, y, fermo]. Lungo muri e auto scivola su un asse alla volta.
+  // Attorno agli oggetti tondi gira, anche quando li prende in pieno: sono troppo sottili per la griglia di Odori.
+  function move(x, y, mx, my) {
+    if (!blocked(x + mx, y + my)) return [x + mx, y + my, false];
+    const o = roundAt(x + mx, y + my, 0.15);
+    if (o) {
+      const ox = x - o[0], oy = y - o[1], d = Math.hypot(ox, oy) || 1, t = (my * ox - mx * oy) / d, k = Math.max(Math.abs(t), Math.hypot(mx, my) * 0.6);
+      for (const s of t < 0 ? [-k, k] : [k, -k]) { // prima dal lato verso cui sta già andando
+        const ax = ox - oy / d * s, ay = oy + ox / d * s, f = Math.max(1, (o[2] + 0.151) / Math.hypot(ax, ay)); if (!blocked(o[0] + ax * f, o[1] + ay * f)) return [o[0] + ax * f, o[1] + ay * f, false];
+      }
+    }
+    if (!blocked(x + mx, y)) return [x + mx, y, false];
+    if (!blocked(x, y + my)) return [x, y + my, false];
+    return [x, y, true];
+  }
   function placeAt(x, y) { let best = 32, name = ''; for (const p of CITY.places) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < best) { best = d; name = p[2]; } } return name; }
   function streetAt(x, y) { const list = rGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); let best = 14, name = ''; if (list) for (const s of list) { const d = segDist(x, y, s[0], s[1]); if (d < best) { best = d; name = s[2]; } } return name; }
   
@@ -158,5 +176,5 @@ export function buildCity(scene, CITY, options = {}) {
   const life = createLife(scene, CITY, { inBuilding, streetClear, blocked, pathDist, small, ...options });
   // richiamo unico per fotogramma: alberi, dettagli vicini, ombre a terra e passanti. actor = { x, y } di Joker, facoltativo
   function update(seconds, camera, actor) { updateTrees(seconds, camera); pool.update(camera); shade.update(camera); life.update(seconds, camera, actor); }
-  return { updateTrees: update, blocked, inBuilding, streetAt, placeAt, segDist, drawMap, box: CITY.box };
+  return { updateTrees: update, agents: life.agents, blocked, near, move, inBuilding, streetAt, placeAt, segDist, drawMap, box: CITY.box };
 }

@@ -75,8 +75,8 @@ import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=12';
 import { createControls,bindTouch } from '../../shared/controls.js?v=12';
 import { createWalker } from '../../shared/walker.js';
-import { buildCity } from '../../shared/city3d.js?v=13';
-import { createCyclist, pigeonParts } from '../../shared/caserta/figures.js?v=13';
+import { buildCity } from '../../shared/city3d.js?v=14';
+import { createCyclist, pigeonParts } from '../../shared/caserta/figures.js?v=14';
 import CITY from '../../shared/city.js';
 import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
@@ -289,7 +289,7 @@ function step(dt, draw = true) {
   const h = walk.heading;
   // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
   const mx = Math.sin(h) * walk.speed * dt, my = -Math.cos(h) * walk.speed * dt;
-  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  const to = city.move(px, py, mx, my); px = to[0]; py = to[1]; if (to[2]) walk.speed *= 0.5;
   px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
   const off = project(px, py, prog); prog = Math.max(prog - 60, off[0]);
   if (running) {

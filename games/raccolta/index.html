@@ -54,7 +54,7 @@ import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=12';
 import { createControls } from '../../shared/controls.js?v=12';
 import { createWalker } from '../../shared/walker.js';
-import { buildCity } from '../../shared/city3d.js?v=13';
+import { buildCity } from '../../shared/city3d.js?v=14';
 import CITY from '../../shared/city.js';
 import { getBest, setBest } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
@@ -113,7 +113,7 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 function placeBones() {
   bones.forEach((o, i) => {
     const d = 60 + (i + rnd() * 0.6) * (LEN - 70) / N, [x, y, ux, uy] = routeAt(d), side = rnd() < 0.5 ? 1 : -1;
-    let off = side * (1 + rnd() * 3.5); if (city.blocked(x - uy * off, y + ux * off)) off = 0;
+    let off = side * (1 + rnd() * 3.5); if (city.blocked(x - uy * off, y + ux * off) || city.near(x - uy * off, y + ux * off, 0.6)) off = 0;
     o.x = x - uy * off; o.y = y + ux * off; o.got = false; o.g.visible = true; o.g.position.set(o.x, 0, -o.y);
   });
 }
@@ -149,7 +149,7 @@ function step(dt, draw = true) {
   const heading = walk.heading;
   // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
   const mx = Math.sin(heading) * walk.speed * dt, my = -Math.cos(heading) * walk.speed * dt, ox = px, oy = py;
-  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  const to = city.move(px, py, mx, my); px = to[0]; py = to[1]; if (to[2]) walk.speed *= 0.5;
   px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
   const moved = Math.hypot(px - ox, py - oy), real = dt > 0 ? moved / dt : 0;
   if (playing) {

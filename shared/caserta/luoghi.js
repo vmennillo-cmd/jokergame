@@ -1,8 +1,9 @@
 // Luoghi riconoscibili. Posizione, pianta e nomi vengono da OpenStreetMap; altezza, facciate e chioschi sono indicativi.
 import * as THREE from '../three.module.min.js';
-import { texture, merge, box, tube, paint } from './kit.js?v=13';
+import { texture, merge, box, tube, paint } from './kit.js?v=14';
 
 const MARKS = [[-1435, -680, 'stazione', 9.4], [-995, -600, 'chiesa', 12]];
+export const CENTRES = [[-1400, -670], [-1335, -650], [-1335, -601], [-1194, -523]];   // stazione, piazza, taxi ed edicola: qui passa più gente
 const inside = (p, x, y) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
 export function markLandmarks(CITY) { for (const [x, y, kind, tall] of MARKS) { const b = CITY.bld.find((q) => inside(q.p, x, y)); if (b) Object.assign(b, { kind, tall }); } }
 
