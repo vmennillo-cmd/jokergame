@@ -67,7 +67,7 @@ function window0(g, i) { g.fillStyle = '#e6dfd0'; g.fillRect(74, 62, 108, 124); 
 function shutter(g) { g.fillStyle = '#6d7175'; g.fillRect(24, 56, 208, 200); const q = g.createLinearGradient(0, 62, 0, 256); q.addColorStop(0, '#7f858a'); q.addColorStop(1, '#a0a5a8'); g.fillStyle = q; g.fillRect(31, 62, 194, 194); for (let y = 64; y < 256; y += 8) { g.fillStyle = 'rgba(0,0,0,.24)'; g.fillRect(31, y, 194, 2); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(31, y + 2, 194, 1.5); } g.fillStyle = '#44484b'; g.fillRect(112, 240, 32, 7); }
 
 // Ogni edificio: pareti rivolte fuori (una sola faccia), tetto, e i volumi sulle facciate che danno sulla strada.
-export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, small }) {
+export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, pathDist, small }) {
   const K = small ? 1 : 2, opts = { anisotropy: small ? 4 : 8 };
   const floors = FLOORS.map((st, i) => texture(512 * K, 512 * K, (g) => { g.scale(K, K); plaster(g, 512, 512, i * 11); for (let v = 0; v < 4; v++) { g.save(); g.translate((v % 2) * 256, v > 1 ? 256 : 0); bay(g, st, v); g.restore(); } }, opts));
   const grounds = GROUNDS.map((pair, i) => texture(512 * K, 256 * K, (g) => { g.scale(K, K); plaster(g, 512, 256, 70 + i * 13); g.strokeStyle = 'rgba(80,66,48,.2)'; g.lineWidth = 2; for (let y = 40; y < 225; y += 37) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
@@ -124,7 +124,7 @@ export function buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad,
       const bw = len / m, gk = bw / BAY; if (len > 7 && h > 5) put('pluviale', 0.25, 0, 0, 1, h - 0.3, 1);
       for (let k = 0; k < m; k++) { const s = (k + 0.5) * bw, kind = GROUNDS[gi][k % 2], r = hash(bi * 31 + i, k + 40), own = b.shops?.find((q) => Math.hypot(a[0] + ux * s - q.at[0], a[1] + uy * s - q.at[1]) < 1.2);
         if (own) shopfront(own, put, s, len);
-        else if (kind === 'door') { put('portale', s, 0, 0, gk, 1, 1); if (r < 0.35) put('lanterna', s + 1.15 * gk, 0, 0); if (r > 0.72) { put('vaso', s - 1.12 * gk, 0, 0.26); put('vaso', s + 1.12 * gk, 0, 0.26); } }
+        else if (kind === 'door') { put('portale', s, 0, 0, gk, 1, 1); if (r < 0.35) put('lanterna', s + 1.15 * gk, 0, 0); if (r > 0.72) for (const at of [s - 1.12 * gk, s + 1.12 * gk]) if (pathDist(a[0] + ux * at + nx * 0.26, a[1] + uy * at + ny * 0.26) > 1.1) put('vaso', at, 0, 0.26); } // i vasi mai sulla pista
         else if (kind === 'window' || kind === 'shutter') { if (kind === 'window') put('zoccolo', s, 0, 0, bw); else { put('zoccolo', s - bw * 0.455, 0, 0, bw * 0.09); put('zoccolo', s + bw * 0.455, 0, 0, bw * 0.09); } }
         else if (r < 0.5 && !b.sign?.(a[0] + ux * s, a[1] + uy * s)) { const cc = pick(CLOTH, hash(bi, 23)); put('tenda', s, 0, 0, gk * 0.88, 1, 1, cc); }
         for (let f = 0; f < levels; f++) { const y = hg + f * lh, rr = hash(bi * 17 + i, k * 9 + f);

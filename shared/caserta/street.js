@@ -26,7 +26,7 @@ export function carParts() { // utilitaria a due volumi, muso verso +X: scocca (
 }
 const PAINT = [0xd9dadb, 0x2b2f36, 0x8d9299, 0x9f2b2c, 0x2f5479, 0xefeee9, 0x55585c, 0x7b8670, 0xc7b48c, 0x3f6f74];
 
-export function buildStreets(scene, CITY, { pool, solid, clear, inBuilding, streetClear, segDist, blocked, nearWall, addCar, box4 }) {
+export function buildStreets(scene, CITY, { pool, solid, clear, inBuilding, streetClear, segDist, blocked, nearWall, pathDist, addCar, box4 }) {
   const { body, trim } = carParts();
   pool.kind('cordolo', wedge(), new THREE.MeshLambertMaterial({ color: 0xcfcabd, map: kerbstone() }));
   pool.kind('auto', body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.15 })); pool.kind('auto2', trim, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
@@ -41,12 +41,12 @@ export function buildStreets(scene, CITY, { pool, solid, clear, inBuilding, stre
 
   const lamps = [], free = (x, y, r) => clear(x, y) && !nearWall(x, y, r) && !inBuilding(x, y) && !inBuilding(x + r, y) && !inBuilding(x - r, y) && !inBuilding(x, y + r) && !inBuilding(x, y - r);
   const item = (name, x, y, ry, r, own) => { if (!free(x, y, r + 0.15) || [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some((o) => blocked(x + o[0], y + o[1])) || !streetClear(x, y, own)) return false; pool.put(name, x, 0, -y, ry); solid(x, y, r); return true; };
-  // cordolo interrotto agli incroci e abbassato dove si attraversa
+  // cordolo interrotto agli incroci, dove si attraversa e dove la pista corre sul bordo della strada
   const ramp = (list, x, y) => list.some((c) => Math.abs(c[0] - x) < 9 && Math.abs(c[1] - y) < 9 && Math.abs((x - c[0]) * Math.cos(c[2]) + (y - c[1]) * Math.sin(c[2])) < 2.4);
   CITY.roads.forEach((r, ri) => { const main = r.t === 'secondary' || r.t === 'tertiary'; if (!main && r.t !== 'residential' && r.t !== 'unclassified') return; let acc = 0;
     for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) continue; const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, ang = Math.atan2(uy, ux), at = (d, o) => [a[0] + ux * d - uy * o, a[1] + uy * d + ux * o];
       const n = Math.max(1, Math.round(l / 2)), sl = l / n, mid = at(l / 2, 0), cross = CITY.cross.filter((c) => Math.hypot(c[0] - mid[0], c[1] - mid[1]) < l / 2 + 14);
-      for (const sd of [1, -1]) for (let j = 0; j < n; j++) { const [x, y] = at((j + 0.5) * sl, sd * (r.w / 2 + 0.22)); if (ramp(cross, x, y) || !streetClear(x, y, r, true) || inBuilding(x, y)) continue; pool.put('cordolo', x, 0, -y, ang + (sd > 0 ? 0 : Math.PI), sl - 0.015, 1, 1, pick([0xffffff, 0xf3f1ea, 0xe6e3da], hash(ri + j, i + 2))); }
+      for (const sd of [1, -1]) for (let j = 0; j < n; j++) { const [x, y] = at((j + 0.5) * sl, sd * (r.w / 2 + 0.22)); if (ramp(cross, x, y) || !streetClear(x, y, r, true) || inBuilding(x, y) || [0, 0.5, 1].some((k) => [0.2, 0.77].some((o) => pathDist(...at((j + k) * sl, sd * (r.w / 2 + o))) < 0.9))) continue; pool.put('cordolo', x, 0, -y, ang + (sd > 0 ? 0 : Math.PI), sl - 0.015, 1, 1, pick([0xffffff, 0xf3f1ea, 0xe6e3da], hash(ri + j, i + 2))); }
       if (main) for (let d = (30 - acc % 30) % 30; d < l; d += 30) for (const sd of [1, -1]) { const [x, y] = at(d, sd * (r.w / 2 + 1.2)); if (inBuilding(x, y) || nearWall(x, y, 0.3) || !clear(x, y) || !streetClear(x, y, r, true)) continue; pool.put('lampione', x, 0, -y, ang + (sd > 0 ? 0 : Math.PI)); lamps.push([x, y]); break; } // mai sulla pista: se serve, dall'altro lato
       // stessi posti auto di prima, meno i pochi dentro un muro o una siepe: niente auto sopra la pista, le ciclabili o i passaggi pedonali
       for (let d = 9; d + 9 < l; d += 6.2) { const h = hash(ri * 131 + i, Math.round(d)); if (h > 0.38) continue; const [x, y] = at(d, (h > 0.19 ? 1 : -1) * (r.w / 2 - 1.05)); if (!clear(x, y) || inBuilding(x, y) || [0, 1.6, -1.6].some((k) => nearWall(x + ux * k, y + uy * k, 0.95))) continue;

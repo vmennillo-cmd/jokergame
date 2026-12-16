@@ -76,9 +76,14 @@ export function buildCity(scene, CITY, options = {}) {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of b.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
     b.box = [x0, y0, x1, y1]; const shops = CITY.places.filter((p) => p[0] > x0 - 14 && p[0] < x1 + 14 && p[1] > y0 - 14 && p[1] < y1 + 14); b.sign = (x, y) => shops.some((p) => Math.abs(p[0] - x) < 14 && Math.abs(p[1] - y) < 14); put(bGrid, x0, y0, x1, y1, b);
   });
-  buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, small });
+  // pista, ciclabili e percorsi pedonali, per tenerli sgombri
+  const keep = new Map(), keepSeg = (p, kind) => { for (let i = 0; i + 1 < p.length; i++) put(keep, Math.min(p[i][0], p[i + 1][0]) - 4, Math.min(p[i][1], p[i + 1][1]) - 4, Math.max(p[i][0], p[i + 1][0]) + 4, Math.max(p[i][1], p[i + 1][1]) + 4, [p[i], p[i + 1], kind]); };
+  keepSeg(CITY.route, 'pista'); for (const r of CITY.roads) if (FOOT[r.t]) keepSeg(r.p, r.t === 'cycleway' ? 'ciclabile' : 'a piedi');
+  // distanza da pista e ciclabili (i percorsi pedonali non contano, lì i passanti possono stare) o, con route = true, solo dalla pista
+  const pathDist = (x, y, route) => { let d = 9; for (const q of keep.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || []) if (q[2] === 'pista' || (!route && q[2] === 'ciclabile')) d = Math.min(d, segDist(x, y, q[0], q[1])); return d; };
+  buildFacades(scene, CITY, { addMesh, pool, inBuilding, nearRoad, pathDist, small });
   const wGrid = new Map(); for (const w of buildFences(scene, CITY, { pool })) put(wGrid, Math.min(w[0][0], w[1][0]) - 1, Math.min(w[0][1], w[1][1]) - 1, Math.max(w[0][0], w[1][0]) + 1, Math.max(w[0][1], w[1][1]) + 1, w);
-  let updateTrees, shade, pathDist;
+  let updateTrees, shade;
   { // alberi, lampioni, auto parcheggiate
     const T = CITY.trees.filter((t) => !inBuilding(t[0], t[1])).map((t) => [t[0], t[1]]);
     for (const t of T) put(tGrid, t[0], t[1], t[0], t[1], t);
@@ -95,15 +100,11 @@ export function buildCity(scene, CITY, options = {}) {
       x,y:0,z:-y,kind:hash(i,8)<.14?'cypress':'oak',size
     })),true,radius);
     // niente auto sopra la pista, le ciclabili o i passaggi pedonali
-    const keep = new Map(), keepSeg = (p, kind) => { for (let i = 0; i + 1 < p.length; i++) put(keep, Math.min(p[i][0], p[i + 1][0]) - 4, Math.min(p[i][1], p[i + 1][1]) - 4, Math.max(p[i][0], p[i + 1][0]) + 4, Math.max(p[i][1], p[i + 1][1]) + 4, [p[i], p[i + 1], kind]); };
-    keepSeg(CITY.route, 'pista'); for (const r of CITY.roads) if (FOOT[r.t]) keepSeg(r.p, r.t === 'cycleway' ? 'ciclabile' : 'a piedi');
     const clear = (x, y) => { const l = keep.get(key(Math.floor(x / CELL), Math.floor(y / CELL))); if (l) for (const q of l) if (segDist(x, y, q[0], q[1]) < 3.4) return false; return true; };
-    const carList = new Map(), common = { pool, clear, inBuilding, streetClear, segDist, blocked, nearWall, box4: (a, b, c, d) => within(rAll, a, b, c, d),
+    const carList = new Map(), common = { pool, clear, inBuilding, streetClear, segDist, blocked, nearWall, pathDist, box4: (a, b, c, d) => within(rAll, a, b, c, d),
       solid: (x, y, r) => put(oGrid, x - r - 1, y - r - 1, x + r + 1, y + r + 1, [x, y, r]),
       addCar: (c) => { put(cGrid, c[0] - 2.4, c[1] - 2.4, c[0] + 2.4, c[1] + 2.4, c); put(carList, c[0], c[1], c[0], c[1], c); } };
     landmarks(scene, CITY, common); buildStreets(scene, CITY, common); streetPlates(scene, CITY, common); pool.seal();
-    // distanza da pista e ciclabili (i percorsi pedonali non contano, lì i passanti possono stare) o, con route = true, solo dalla pista
-    pathDist = (x, y, route) => { let d = 9; for (const q of keep.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || []) if (q[2] === 'pista' || (!route && q[2] === 'ciclabile')) d = Math.min(d, segDist(x, y, q[0], q[1])); return d; };
     const paved = new Set(['secondary', 'tertiary', 'residential', 'unclassified']);
     shade = createShade(scene, { radius: small ? 70 : 110, small, buildings: (...b) => within(bGrid, ...b), trees: (...b) => within(tGrid, ...b), cars: (...b) => within(carList, ...b), walls: (...b) => within(wGrid, ...b), roads: (...b) => within(rAll, ...b).filter((q) => paved.has(q[2].t)) });
   }
