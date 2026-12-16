@@ -9,7 +9,7 @@ import { createPeople, createCyclist, createShadows, pigeonParts } from './figur
 const CLOTHES = [0xa84842, 0x35597e, 0xdcd6c6, 0x4b765a, 0xc9963f, 0x675b86, 0x2d3138, 0xbf6f58, 0x8a9aa6], PANTS = [0x2c3442, 0x3f4650, 0x6d5f4d, 0x23262b, 0x56627a, 0x9a8d76];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, m) => Math.max(-m, Math.min(m, v)), move = (v, to, d) => v + clamp(to - v, d);
 
-export function createLife(scene, CITY, { inBuilding, streetClear, blocked, pathDist, small, cyclists = true, pigeons = true }) {
+export function createLife(scene, CITY, { inBuilding, streetClear, blocked, nearWall, pathDist, small, cyclists = true, pigeons = true, seed = 11 }) {
   const m = new THREE.Matrix4(), root = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), s = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color();
   const MAXP = small ? 24 : 48, FAR = scene.fog ? scene.fog.far : 120;   // persone disegnate insieme al massimo, e distanza oltre cui la foschia copre tutto
   function batch(geo, n, mat = paint()) { const b = new THREE.InstancedMesh(geo, mat, n); b.count = 0; b.frustumCulled = false; b.receiveShadow = true; b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); b.tints = new Array(n).fill(0xffffff); b.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(b); return b; }
@@ -21,12 +21,12 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, path
   const inView = (x, y, d) => ((x - eye.x) * eye.fx + (y - eye.y) * eye.fy) / (d || 1) > eye.cos;
   function hidden(x, y) { const dx = x - eye.x, dy = y - eye.y, d = Math.hypot(dx, dy); if (d > FAR || !inView(x, y, d)) return true; // nella nebbia, fuori campo o dietro un edificio
     for (let k = 3; k < d; k += 2.5) if (inBuilding(eye.x + dx * k / d, eye.y + dy * k / d)) return true; return false; }
-  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   const tones = new Map(), tone = (hex) => tones.get(hex) || tones.set(hex, new THREE.Color(hex)).get(hex);
   // tratti di marciapiede liberi: lontani da muri, incroci e pista
   const people = [], ends = new Map(), END = 14, endKey = (x, y) => Math.floor(x / END) * 4096 + Math.floor(y / END);
-  const room = (x, y, m) => !blocked(x, y) && !inBuilding(x + m, y) && !inBuilding(x - m, y) && !inBuilding(x, y + m) && !inBuilding(x, y - m);
+  const room = (x, y, m) => !blocked(x, y) && !nearWall(x, y, m) && !inBuilding(x + m, y) && !inBuilding(x - m, y) && !inBuilding(x, y + m) && !inBuilding(x, y - m);
   const shops = new Map(), near40 = (x, y) => { let n = 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += shops.get(Math.floor(x / 25 + i) * 4096 + Math.floor(y / 25 + j)) || 0; return n; };
   for (const p of CITY.places) { const k = Math.floor(p[0] / 25) * 4096 + Math.floor(p[1] / 25); shops.set(k, (shops.get(k) || 0) + 1); } for (const [x, y] of CENTRES) { const k = Math.floor(x / 25) * 4096 + Math.floor(y / 25); shops.set(k, (shops.get(k) || 0) + 6); }
   function strip(x, y, ux, uy, len, h, sd, narrow) {
@@ -85,7 +85,7 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, path
   const node = (q) => { const k = q.join(); if (!ids.has(k)) { ids.set(k, out.length); out.push([]); into.push([]); } return ids.get(k); };
   if (cyclists) { for (const r of CITY.roads) if (ROADS.includes(r.t)) for (let n = 0; n + 1 < r.p.length; n++) for (const [a, b] of [[r.p[n], r.p[n + 1]], [r.p[n + 1], r.p[n]]]) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.01) continue;
       const c = { a, b, i: node(a), j: node(b), ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, l, w: r.w, o: r.w / 2 - 2.5 > 0.4 ? r.w / 2 - 2.5 : 0.8 }; arcs.push(c); out[c.i].push(c); into[c.j].push(c); }
-    for (let i = 0; i < (small ? 2 : 4); i++) { const r = createCyclist(CLOTHES[i * 2], [0x2f6b5a, 0x8f3a33, 0x37587c, 0xb08a3c][i]); r.group.visible = false; scene.add(r.group); riders.push({ ...r, path: null, met: false, past: false, x: 0, y: 0, yaw: 0, v: 0, lean: 0, dodge: 0, side: 0, tick: 0, wait: i * 3 }); } }
+    for (let i = 0; i < (small ? 2 : 4); i++) { const r = createCyclist(CLOTHES[i * 2], [0x2f6b5a, 0x8f3a33, 0x37587c, 0xb08a3c][i]); r.group.visible = false; scene.add(r.group); riders.push({ ...r, path: null, met: false, past: false, x: 0, y: 0, yaw: 0, v: 0, lean: 0, dodge: 0, side: 0, away: 0, sx: 0, sy: 0, tick: 0, wait: i * 3 }); } }
   const limbs = new Map(); for (const r of riders) for (const o of r.limbs) { o.visible = false; if (!limbs.has(o.geometry)) limbs.set(o.geometry, batch(o.geometry, riders.length * 2)); } // ruote e gambe insieme: una chiamata di disegno per tipo
   const lane = (c, d, o = 0) => [c.a[0] + c.ux * d + c.uy * (c.o + o), c.a[1] + c.uy * d - c.ux * (c.o + o)];
   // corsia libera: niente ostacoli, e la pista al massimo si attraversa. Dove la pista corre in mezzo alla via non ci sono auto in sosta: si sta più a destra
@@ -101,9 +101,9 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, path
   // prima va incontro a Joker per la via più breve, poi di solito tira dritto; in fondo a un vicolo torna indietro sulla stessa linea
   function after(c, r) { let best = null, top = -1e9; for (const n of out[c.j]) { if (n.j === c.i || !open(n)) continue; const w = r.met ? rnd() * (1.25 + n.ux * c.ux + n.uy * c.uy) * (!r.past && (gait.px - c.b[0]) * n.ux + (gait.py - c.b[1]) * n.uy > 0 ? 3 : 1) : -toJoker(n); if (w > top) { top = w; best = n; } } return best || (c.back ||= { ...c, a: c.b, b: c.a, i: c.j, j: c.i, ux: -c.ux, uy: -c.uy, o: -c.o, back: c }); }
   const unseen = (x, y, c) => hidden(x, y) && hidden(x + c.ux, y + c.uy) && hidden(x - c.ux, y - c.uy);
-  // entra dove la camera non vede, il più vicino possibile; se Joker corre, solo da davanti, perché da dietro non lo raggiungerebbe
-  function enter(r, J) { let top = 1e5, c, x, y; for (let n = 0; n < 60 && goal.near.length; n++) { const q = goal.near[Math.floor(rnd() * goal.near.length)], d = rnd() * q.l; if (!open(q)) continue; const w = toJoker(q, d) + rnd() * 70; if (w >= top) continue; const [X, Y] = lane(q, d); if (Math.hypot(J.x - X, J.y - Y) > 26 && Math.hypot(eye.x - X, eye.y - Y) < FAR + 12 && (X - J.x) * gait.x + (Y - J.y) * gait.y >= 0 && unseen(X, Y, q)) { top = w; c = q; x = X; y = Y; } }
-    if (!c) return false; Object.assign(r, { path: [{ c, from: 0, to: c.l }], met: false, past: false, x, y, yaw: Math.atan2(c.ux, -c.uy), top: 3.6 + rnd() * 1.4, lean: 0, dodge: 0, side: 0, tick: 0 }); r.v = r.top; return r.group.visible = true; }
+  // entra dove la camera non vede, il più vicino possibile e con almeno 5 m prima della curva; se Joker corre, solo da davanti, perché da dietro non lo raggiungerebbe
+  function enter(r, J) { let top = 1e5, c, x, y; for (let n = 0; n < 60 && goal.near.length; n++) { const q = goal.near[Math.floor(rnd() * goal.near.length)], d = rnd() * Math.max(0, q.l - 5); if (!open(q)) continue; const w = toJoker(q, d) + rnd() * 70; if (w >= top) continue; const [X, Y] = lane(q, d); if (Math.hypot(J.x - X, J.y - Y) > 26 && Math.hypot(eye.x - X, eye.y - Y) < FAR + 12 && (X - J.x) * gait.x + (Y - J.y) * gait.y >= 0 && unseen(X, Y, q)) { top = w; c = q; x = X; y = Y; } }
+    if (!c) return false; Object.assign(r, { path: [{ c, from: 0, to: c.l }], met: false, past: false, x, y, yaw: Math.atan2(c.ux, -c.uy), top: 3.6 + rnd() * 1.4, lean: 0, dodge: 0, side: 0, away: 0, sx: 0, sy: 0, tick: 0 }); r.v = r.top; return r.group.visible = true; }
   // aggiunge un arco al percorso: la curva comincia dove le due corsie si incrociano, prima del nodo a destra e dopo a sinistra
   function join(path, c) { const p = path[path.length - 1], q = p.c, k = q.ux * c.uy - q.uy * c.ux, dx = c.uy * c.o - q.uy * q.o, dy = q.ux * q.o - c.ux * c.o; let from = 0;
     if (Math.abs(k) > 0.2) { p.to = Math.max(p.from, q.l + clamp((dx * c.uy - dy * c.ux) / k, 6)); from = clamp((dx * q.uy - dy * q.ux) / k, 6); } path.push({ c, from, to: Math.max(from, c.l) }); }
@@ -118,16 +118,20 @@ export function createLife(scene, CITY, { inBuilding, streetClear, blocked, path
       const jl = (J.x - c.a[0]) * c.ux + (J.y - c.a[1]) * c.uy, jo = (J.x - c.a[0]) * c.uy - (J.y - c.a[1]) * c.ux - c.o, gap = jl - along(path[i]);
       if (gap > -1.4 && gap < 10 && Math.abs(jo) < 1.3) { const free = (o) => !blocked(...lane(c, jl, o)) && !blocked(...lane(c, d, o)), near = (o) => Math.abs(o) - (r.side && Math.sign(o - jo) === r.side ? 1.5 : 0);
         side = [1.3, 0.9].flatMap((w) => [jo - w, jo + w].filter(free).sort((a, b) => near(a) - near(b)))[0]; if (side === undefined) { side = 0; top = 0; } else { r.side = Math.sign(side - jo); if (gap > 0) top *= gap < 2 && Math.abs(right) < 0.9 ? 0.16 : 0.55; } } else r.side = 0;
-      const wx = gait.vx - fx * r.v, wy = gait.vy - fy * r.v, when = -(dx * wx + dy * wy) / (wx * wx + wy * wy || 1); // fra quanto saranno più vicini: se gli taglia la strada frena, a meno che sia già sulla pista
+      const wx = gait.vx - fx * r.v, wy = gait.vy - fy * r.v, w = Math.hypot(wx, wy) || 1, when = -(dx * wx + dy * wy) / (w * w); // fra quanto saranno più vicini: se gli taglia la strada frena, a meno che sia già sulla pista
       if (when > 0 && when < 2.8 && Math.hypot(dx + wx * when, dy + wy * when) < 1.3 && Math.abs(gait.vx * fy - gait.vy * fx) > 1.5 && pathDist(r.x, r.y, true) > 1.4) { top *= 0.1; brake = 9; }
+      // se stanno comunque per toccarsi (nelle rotatorie i tratti sono troppo corti per prevederlo prima) scarta di lato fino a lasciare un metro. away: 1 a destra di Joker, -1 a sinistra; cambia se Joker svolta
+      let sx = 0, sy = 0; if (when > 0 && when < 1.2) { const nx = -wy / w, ny = wx / w, o = dx * nx + dy * ny; if (r.away ? r.away * o > 0.35 : Math.abs(o) < 1) r.away = (Math.abs(o) < 0.35 && r.side) || (o > 0 ? -1 : 1); const go = r.away && Math.max(0, Math.min(2, (1.05 + r.away * o) / Math.max(0.25, when))); sx = nx * r.away * go; sy = ny * r.away * go; } else r.away = 0;
+      r.sx += (sx - r.sx) * Math.min(1, dt * 8); r.sy += (sy - r.sy) * Math.min(1, dt * 8);
       for (const o of riders) if (o !== r && o.path) { const ox = o.x - r.x, oy = o.y - r.y, a = ox * fx + oy * fy; if (a > 0 && a < 4.5 && Math.abs(ox * fy - oy * fx) < 0.7 && Math.sin(o.yaw) * fx - Math.cos(o.yaw) * fy > 0.5) top = Math.min(top, o.v * 0.9); } // non tampona chi ha davanti
       r.dodge += (side - r.dodge) * Math.min(1, dt * 2.5); const [tx, ty] = lane(c, d, r.dodge); let turn = wrap(Math.atan2(tx - r.x, r.y - ty) - r.yaw);
       const jd = Math.hypot(dx, dy), bear = wrap(Math.atan2(dx, -dy) - r.yaw), half = Math.asin(Math.min(1, 1.1 / (jd || 1))); // anche in curva la direzione resta fuori dal metro attorno a Joker
-      if (jd < 4 && Math.abs(bear) < 1.7 && Math.abs(wrap(turn - bear)) < half) { const way = [bear - half, bear + half].sort((a, b) => Math.abs(a - turn) - Math.abs(b - turn)).find((a) => !blocked(r.x + Math.sin(r.yaw + a) * 1.4, r.y - Math.cos(r.yaw + a) * 1.4)); if (way === undefined) top = 0; else { turn = way; if (jd < 2.4) top = Math.min(top, 0.9); } }
+      if (jd < 4 && Math.abs(bear) < 1.7 && Math.abs(wrap(turn - bear)) < half) { const on = r.away || r.side, way = (on ? [bear - half * on, bear + half * on] : [bear - half, bear + half].sort((a, b) => Math.abs(a - turn) - Math.abs(b - turn))).find((a) => !blocked(r.x + Math.sin(r.yaw + a) * 1.4, r.y - Math.cos(r.yaw + a) * 1.4)); if (way === undefined) top = 0; else { turn = way; if (jd < 2.4) top = Math.min(top, 0.9); } }
       const rate = clamp(turn * 3.2, 0.5 + r.v / 1.8);
       r.yaw += rate * dt; r.lean += (clamp(r.v * rate / 9.8, 0.3) - r.lean) * Math.min(1, dt * 5); top *= 1 - 0.55 * Math.min(1, Math.abs(turn)); r.v = move(r.v, top, dt * (top < r.v ? brake : 1.5));
-      r.x += Math.sin(r.yaw) * r.v * dt; r.y -= Math.cos(r.yaw) * r.v * dt; r.ride(r.v * dt); r.group.position.set(r.x, 0, -r.y); r.group.rotation.set(0, r.yaw, -r.lean);
-      const ed = Math.hypot(r.x - eye.x, r.y - eye.y); r.group.visible = ed < 6 || (ed < FAR && inView(r.x, r.y, ed)); if (r.group.visible) { r.group.updateMatrixWorld(true); for (const o of r.limbs) add(limbs.get(o.geometry), o.matrixWorld); shadow(r.x, r.y, 0.7, 2.1, r.yaw); }
+      if (blocked(r.x + r.sx * 0.3, r.y + r.sy * 0.3)) r.sx = r.sy = 0; const face = r.yaw + Math.atan2(r.sy * Math.sin(r.yaw) + r.sx * Math.cos(r.yaw), r.v + 1.2); // il manubrio guarda dove va davvero
+      r.x += (Math.sin(r.yaw) * r.v + r.sx) * dt; r.y += (r.sy - Math.cos(r.yaw) * r.v) * dt; r.ride(r.v * dt); r.group.position.set(r.x, 0, -r.y); r.group.rotation.set(0, face, -r.lean);
+      const ed = Math.hypot(r.x - eye.x, r.y - eye.y); r.group.visible = ed < 6 || (ed < FAR && inView(r.x, r.y, ed)); if (r.group.visible) { r.group.updateMatrixWorld(true); for (const o of r.limbs) add(limbs.get(o.geometry), o.matrixWorld); shadow(r.x, r.y, 0.7, 2.1, face); }
       if ((r.tick += dt) > 0.4) { r.tick = 0; if (ed > FAR + 16 || (ed > 40 && ahead < 0 && unseen(r.x, r.y, path[0].c))) { r.path = null; r.group.visible = false; r.wait = 2 + rnd() * 8; } } // esce quando è lontano e non si vede più
     }
   }

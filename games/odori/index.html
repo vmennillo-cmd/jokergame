@@ -100,7 +100,7 @@ function flood(from) { const d = new Int32Array(GW * GW).fill(-1), q = new Int32
 const start0 = cellOf(R0[0], R0[1]), reach = flood(start0);
 // candidati: celle raggiungibili vicino a una via con nome, con un po' di spazio libero attorno
 const cand = [];
-for (let c = 0; c < GW * GW; c += 3) if (reach[c] > 0 && city.streetAt(cx(c), cy(c)) && walkable[c - 1] && walkable[c + 1] && walkable[c - GW] && walkable[c + GW]) cand.push(c);
+for (let c = 0; c < GW * GW; c += 3) if (reach[c] > 0 && city.streetAt(cx(c), cy(c)) && walkable[c - 1] && walkable[c + 1] && walkable[c - GW] && walkable[c + GW] && !city.nearWall(cx(c), cy(c), 0.5)) cand.push(c); // non dentro una siepe: l'oggetto non si vedrebbe
 
 // ---------------- odori: oggetto nascosto + scia di particelle ----------------
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

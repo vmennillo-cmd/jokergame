@@ -4,14 +4,15 @@ import * as THREE from '../three.module.min.js';
 import { hash } from './kit.js?v=14';
 
 const SIZE = 48, SX = -0.367, SY = 0.267;             // scostamento dell'ombra per metro di altezza (stesso sole di stage.js)
-export function createShade(scene, { buildings, roads, trees, cars, radius, small }) {
+export function createShade(scene, { buildings, roads, trees, cars, walls, radius, small }) {
   const px = small ? 256 : 512, k = px / SIZE, tiles = new Map(), geo = new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2);
   function draw(tx, ty) {
     const x0 = tx * SIZE, y1 = (ty + 1) * SIZE, c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'), X = (x) => (x - x0) * k, Y = (y) => (y1 - y) * k, b4 = [x0 - 12, ty * SIZE - 12, x0 + SIZE + 12, y1 + 12];
-    const bl = buildings(...b4), tr = trees(...b4), ca = cars(...b4), rd = roads(...b4), path = (p, ox = 0, oy = 0) => { p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](X(q[0] + ox), Y(q[1] + oy))); g.closePath(); };
+    const bl = buildings(...b4), tr = trees(...b4), ca = cars(...b4), wa = walls(...b4), rd = roads(...b4), path = (p, ox = 0, oy = 0) => { p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](X(q[0] + ox), Y(q[1] + oy))); g.closePath(); };
     g.fillStyle = '#1b2233'; g.lineJoin = 'round';
     for (const b of bl) { const ox = SX * b.height, oy = SY * b.height, p = b.p; g.beginPath(); path(p, ox, oy); g.fill();
       for (let i = 0; i < p.length; i++) { const a = p[i], d = p[(i + 1) % p.length]; g.beginPath(); path([a, d, [d[0] + ox, d[1] + oy], [a[0] + ox, a[1] + oy]]); g.fill(); } }
+    for (const [a, d, h] of wa) { const ox = SX * h, oy = SY * h; g.beginPath(); path([a, d, [d[0] + ox, d[1] + oy], [a[0] + ox, a[1] + oy]]); g.fill(); }
     // chiome: macchie di luce irregolari, non un disco
     for (const t of tr) { const s = t[2] || 5.5, n = Math.round(t[0] * 10), r = s * 0.34, cx = t[0] + SX * s * 0.62, cy = t[1] + SY * s * 0.62; for (let i = 0; i < 26; i++) { const a = hash(n, i) * 6.283, d = Math.sqrt(hash(n, i + 40)) * r; g.beginPath(); g.ellipse(X(cx + Math.cos(a) * d), Y(cy + Math.sin(a) * d), k * (0.22 + 0.34 * hash(n, i + 80)), k * (0.16 + 0.25 * hash(n, i + 90)), a, 0, 7); g.fill(); } }
     g.globalCompositeOperation = 'destination-in'; g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, px, px); g.globalCompositeOperation = 'source-over';
@@ -22,6 +23,7 @@ export function createShade(scene, { buildings, roads, trees, cars, radius, smal
         if (hash(n, i + 60) < 0.45) { g.fillStyle = 'rgba(20,20,22,.4)'; g.beginPath(); g.arc(0, 0, 0.42 * k, 0, 7); g.fill(); g.fillStyle = 'rgba(150,146,138,.5)'; g.beginPath(); g.arc(0, 0, 0.35 * k, 0, 7); g.fill(); g.fillStyle = 'rgba(40,40,42,.45)'; for (let v = -3; v <= 3; v++) g.fillRect(-0.24 * k, (v * 0.085 - 0.018) * k, 0.48 * k, 0.036 * k); }
         else { const w = (1 + hash(n, i + 70) * 2.6) * k, h = (0.6 + hash(n, i + 75)) * k; g.fillStyle = 'rgba(26,27,30,.2)'; g.fillRect(-w / 2, -h / 2, w, h); g.strokeStyle = 'rgba(15,15,17,.3)'; g.lineWidth = 0.05 * k; g.strokeRect(-w / 2, -h / 2, w, h); } g.restore(); } }
     for (const b of bl) for (const [w, al] of [[2.2, 0.06], [1.2, 0.09], [0.5, 0.16]]) { g.strokeStyle = `rgba(24,20,22,${al})`; g.lineWidth = w * k; g.beginPath(); path(b.p); g.stroke(); }
+    for (const [a, d, , e] of wa) for (const [w, al] of [[1.1, 0.08], [0.4, 0.16]]) { g.strokeStyle = `rgba(24,20,22,${al})`; g.lineWidth = (2 * e + w) * k; g.beginPath(); g.moveTo(X(a[0]), Y(a[1])); g.lineTo(X(d[0]), Y(d[1])); g.stroke(); }
     for (const t of tr) for (const [r, al] of [[0.75, 0.16], [0.42, 0.3]]) { g.fillStyle = `rgba(30,24,16,${al})`; g.beginPath(); g.arc(X(t[0]), Y(t[1]), r * k, 0, 7); g.fill(); }
     for (const q of ca) { g.save(); g.translate(X(q[0]), Y(q[1])); g.rotate(-Math.atan2(q[3], q[2])); for (const [w, h, al] of [[4.9, 2.4, 0.12], [4.5, 2.05, 0.2], [4, 1.6, 0.42]]) { g.fillStyle = `rgba(12,13,18,${al})`; g.beginPath(); g.ellipse(0, 0, w * k / 2, h * k / 2, 0, 0, 7); g.rect(-w * k * 0.42, -h * k * 0.42, w * k * 0.84, h * k * 0.84); g.fill(); } g.restore(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
