@@ -20,10 +20,14 @@ Rispondi a Vincenzo in italiano, in modo diretto e operativo.
 
 ## Moduli di Caserta (`shared/caserta/`)
 
-- `kit.js` utilità e `createPool` (istanze disegnate solo attorno alla camera), `facades.js` facciate e volumi, `street.js` cordoli, auto, lampioni, arredo e targhe, `shade.js` ombre a terra in tessere da 48 m, `figures.js` persone, ciclisti e piccioni, `life.js` il loro movimento, `luoghi.js` stazione, santuario, edicola e taxi.
-- `buildCity(scene, CITY, { cyclists, pigeons })`: la Corsa passa `false` per entrambi, perché lì bici e piccioni sono ostacoli. `city.updateTrees(secondi, camera, { x, y })` aggiorna tutto; il terzo argomento è la posizione di Joker, facoltativo.
-- Passanti, ciclisti e piccioni di contorno non hanno collisioni. Panchine, cestini, fioriere, paletti ed edicola sì, ma l'arredo sta ad almeno 3,4 m dalla pista.
-- Le pareti hanno una sola faccia, verso l'esterno. Joker cammina a quota zero: il cordolo è un rilievo di 8 cm e il marciapiede resta piano.
+- `kit.js` utilità e `createPool` (istanze disegnate solo attorno alla camera), `facades.js` facciate e volumi, `botteghe.js` le tre botteghe inventate con le insegne di `assets/insegne/`, `street.js` strisce pedonali, cordoli, auto, lampioni, arredo e targhe, `recinti.js` muri, siepi, recinzioni e prati, `shade.js` ombre a terra in tessere da 48 m, `figures.js` persone, ciclisti, piccioni e ombre di ciò che si muove, `life.js` il loro movimento, `luoghi.js` stazione, santuario, edicola e taxi.
+- `buildCity(scene, CITY, { cyclists, pigeons, seed })`: la Corsa passa `false` per i primi due, perché lì bici e piccioni sono ostacoli. `city.updateTrees(secondi, camera, { x, y })` aggiorna tutto; il terzo argomento è la posizione di Joker, facoltativo.
+- Funzioni aggiunte a `buildCity`: `move(x, y, mx, my)` fa il passo di Joker e restituisce `[x, y, fermo]` (scivola lungo i muri, gira attorno a paletti e panchine), `near(x, y, m)` oggetti tondi vicini, `nearWall(x, y, m)` muri e siepi vicini, `agents()` chi è in scena.
+- Passanti, ciclisti e piccioni di contorno non hanno collisioni: girano loro attorno a Joker, e le bici passano dal lato che non lo copre alla camera. Panchine, cestini, fioriere, paletti ed edicola fermano Joker, ma stanno ad almeno 3,4 m dalla pista. Muri, siepi e recinzioni non lo fermano, come prima.
+- `CITY.cross` non cambia: `placeCrossings` in `street.js` decide larghezza e posto delle strisce, fuori dagli incroci.
+- Le pareti hanno una sola faccia, verso l'esterno. Joker cammina a quota zero: il cordolo è un rilievo di 8 cm e il marciapiede resta piano. Quote delle superfici in metri, da tenere distinte per evitare sfarfallii: prati 0,006, marciapiedi 0,012, strade 0,016-0,02, percorsi pedonali 0,03, strisce 0,045, ciclabile 0,05, tracciato 0,07, ombre 0,074-0,079, anello degli ossi 0,078, pozzanghere 0,08.
+- Ogni combinazione nuova di opzioni di un materiale è uno shader in più da compilare all'avvio (ora circa 20, `main` ne aveva 15): riusa `paint()` e i materiali che ci sono.
+- `docs/caserta/pilota.js` prova i giochi e la vita di strada senza disegnare. I passanti seguono l'orologio della pagina, quindi per le statistiche usa `vita({ seme })`, che ha il suo, e prova più semi: uno solo inganna.
 - Se cambi un modulo aumenta `?v=` negli import dei moduli e nelle quattro pagine.
 
 ## Avvio in locale
@@ -45,7 +49,7 @@ Rispondi a Vincenzo in italiano, in modo diretto e operativo.
 - La Corsa usa solo i primi 1575 m della pista (piazza Garibaldi → piazza Andolfato), Joker a 8 m/s, limite 5:00: ogni gioco deve durare al massimo 5 minuti.
 - Raccolta: 12 ossi nei primi 1300 m della pista, Joker a 7 m/s, limite 5:00; il pilota automatico li prende tutti in 170-177 s.
 - Medaglie della Corsa tarate col pilota automatico (segue la pista con 7 m di anticipo e schiva): 194-208 s schivando, 223-231 s senza. Se cambiano percorso, velocità o ostacoli, ritararle.
-- Caccia agli odori: griglia di 2 m attorno alla partenza (440 m di lato) con le celle libere e la distanza a piedi dall'odore; serve al naso, alla freccia di Annusa e al pilota. Una cella è libera solo se lo sono anche i 4 punti a 1 m dal centro, se no Joker resta incastrato negli spigoli.
+- Caccia agli odori: griglia di 2 m attorno alla partenza (440 m di lato) con le celle libere e la distanza a piedi dall'odore; serve al naso, alla freccia di Annusa e al pilota. Una cella è libera solo se lo sono anche i 4 punti a 1 m dal centro, se no Joker resta incastrato negli spigoli. La freccia indica una cella solo se ci si arriva in linea retta.
 - Il tracciato è 3,7 km ricostruiti dai nomi delle vie, contro i 4,9 dichiarati.
 - Confronta le prestazioni con la stessa scena e la stessa qualità grafica. Distingui i test in emulazione dalle prove su Android fisico.
 - Attribuzione obbligatoria: © OpenStreetMap contributors.
