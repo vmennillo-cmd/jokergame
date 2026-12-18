@@ -1,6 +1,6 @@
 import {controller} from './gamepad.js';
-import {settings} from './settings.js?v=12';
-import {chime} from './sound.js?v=12';
+import {settings,prefs,volume} from './settings.js?v=15';
+import {chime} from './sound.js?v=15';
 // Un solo ciclo per animazione e logica. Durante la pausa non scorre il tempo
 // di gioco, nemmeno se la pagina resta in background a lungo.
 export function runGame({step, controls, active, restart, title, onPause, action}) {
@@ -21,11 +21,25 @@ export function runGame({step, controls, active, restart, title, onPause, action
     <a class="menu" href="../../">Tutti i giochi</a>`;
   dialog.querySelector('.gameName').textContent=title;
   document.body.append(button,dialog);
+  const music=new Audio();
+  music.loop=true;
+  music.preload='none';
+  music.src=new URL('../assets/audio/passeggiata.mp3',import.meta.url).href;
+  let requested=false;
+  function soundtrack(){
+    const enabled=active()&&!paused&&!document.hidden&&prefs.music&&volume()>0;
+    music.volume=volume()*.19;
+    if(!enabled){music.pause();requested=false}
+    else if(!requested){requested=true;music.play().catch(()=>{})}
+  }
+  addEventListener('preferences',soundtrack);
+  document.addEventListener('click',()=>{if(music.paused)requested=false;soundtrack()});
+  document.addEventListener('pointerdown',()=>{if(music.paused)requested=false;soundtrack()});
   let last=performance.now(),paused=false;
   const sync=()=>button.hidden=paused || !active();
   function pause(){
     if(!active()||paused)return;
-    paused=true;controls.clear();sync();onPause?.(true);
+    paused=true;soundtrack();controls.clear();sync();onPause?.(true);
     dialog.showModal();
   }
   function resume(again=false){
@@ -54,12 +68,13 @@ export function runGame({step, controls, active, restart, title, onPause, action
   addEventListener('blur',pause);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   addEventListener('pagehide',pause);
-  const poll=controller({active,pause,resume,action});
+  const poll=controller({active,pause,resume,action(hit){if(hit(10))controls.center?.();action?.(hit)}});
   function frame(now){
     poll();
     const elapsed=Math.max(0,(now-last)/1000);
     last=now;
     if(!paused&&!document.hidden)step(Math.min(.05,elapsed),true,elapsed,now);
+    if(requested!==(!paused&&active()&&prefs.music&&volume()>0&&!document.hidden))soundtrack();
     sync();
     requestAnimationFrame(frame);
   }

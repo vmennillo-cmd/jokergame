@@ -1,9 +1,10 @@
+import {needs} from './needs.js?v=15';
 import {companion} from './companion.js?v=13';
 import {addMallards} from './mallards.js';
-import {createTracks} from './tracks.js?v=13';
-import {daylight} from './daylight.js';
+import {createTracks} from './tracks.js?v=15';
+import {daylight} from './daylight.js?v=15';
 import {silhouette} from './silhouette.js?v=13';
-import {prefs,resolution} from '../../shared/settings.js?v=12';
+import {prefs,resolution} from '../../shared/settings.js?v=15';
 import * as T from '../../shared/three.module.min.js';
 import {createJoker,choice} from '../../shared/dog.js?v=13';
 import {floorY,makeTerrain,clamp,smooth} from './terrain.js?v=12';
@@ -44,6 +45,7 @@ export async function makeWorld(canvas){
   const tracks=createTracks(scene);
   const footprint=new T.Group();
   scene.add(footprint);footprint.add(dog.group);
+  const relief=needs(scene,dog,footprint);
   const disc=document.createElement('canvas');disc.width=disc.height=128;
   const g=disc.getContext('2d'),grad=g.createRadialGradient(64,64,3,64,64,64);
   grad.addColorStop(0,'rgba(24,16,7,.66)');grad.addColorStop(.58,'rgba(23,21,11,.4)');grad.addColorStop(1,'rgba(26,35,12,0)');
@@ -108,6 +110,7 @@ export async function makeWorld(canvas){
     dog.update(dt,{...tracks(dt,state),interest:greeting?.interest||interest,happy:greeting?.happy,
       clip:bow||state.clip,clipTime:bow?greeting.clipTime:state.clipTime,
       speed,pant:true,calm:state.sniff>0,turn:state.turn});
+    relief(dt,state);
     if(apply()||Math.hypot(tx-x,tz-z)>8){
       tx=x;tz=z;sun.target.position.set(x,h,z);sun.position.copy(sun.target.position).addScaledVector(light.direction.value,65);
       renderer.shadowMap.needsUpdate=true;

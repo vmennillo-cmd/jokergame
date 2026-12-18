@@ -52,7 +52,7 @@
   <div class="gameName">Caserta · 5 minuti</div>
   <h1>Corsa</h1>
   <p>Supera le 5 porte e raggiungi il traguardo. Ogni porta mancata costa 30 secondi. Evita bici e piccioni. Salta coni e pozzanghere.</p>
-  <div class="instruction"><span>Muoviti</span><b class="keyboard">Frecce o WASD</b><b class="finger">Trascina il dito</b></div>
+  <div class="instruction"><span>Muoviti</span><b class="keyboard">WASD · Vista col mouse</b><b class="finger">Sinistra · Vista a destra</b></div>
   <div class="instruction"><span>Salta</span><b class="keyboard">Spazio</b><b class="finger">Tocca «Salta»</b></div>
   <div class="medals" id="targets"></div>
   <div class="acts"><button class="go" id="go">Pronti</button><a class="menu" href="../../">Menu</a></div>
@@ -68,13 +68,13 @@
 <div id="err">Non riesco ad avviare il gioco. Prova a ricaricare la pagina. <a class="menu" href="../../">Tutti i giochi</a></div>
 
 <script type="module">
-import {chime,landing} from "../../shared/sound.js?v=12";
+import {chime,landing} from "../../shared/sound.js?v=15";
 import * as THREE from '../../shared/three.module.min.js';
 import { prop } from '../../shared/props.js';
 import { createJoker } from '../../shared/dog.js?v=12';
-import { createStage, lowEnd } from '../../shared/stage.js?v=12';
-import { createControls,bindTouch } from '../../shared/controls.js?v=14';
-import { createWalker } from '../../shared/walker.js';
+import { createStage, lowEnd } from '../../shared/stage.js?v=15';
+import { createControls,bindTouch } from '../../shared/controls.js?v=15';
+import { createWalker } from '../../shared/walker.js?v=15';
 import { buildCity } from '../../shared/city3d.js?v=14';
 import { createCyclist, createShadows, pigeonParts } from '../../shared/caserta/figures.js?v=14';
 import CITY from '../../shared/city.js';
@@ -82,7 +82,7 @@ import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
-const walk = createWalker(camera, { maxV: 8, dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
+const walk = createWalker(camera, { controls:ctl, maxV: 8, dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
 const city = buildCity(scene, CITY, { cyclists: false, pigeons: false }), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
 const button = $('go'), caption = button.textContent;
@@ -354,7 +354,7 @@ function step(dt, draw = true) {
   }
 }
 placeObstacles(); walk.face(startH);
-import { runGame } from '../../shared/session.js?v=14';
+import { runGame } from '../../shared/session.js?v=15';
 const session=runGame({action(hit){if(hit(0)||hit(2))jump()},step,controls:ctl,active:()=>playing,restart:start,title:'Corsa'});
 window.__g = { step, renderer, inp: ctl.inp, start, route: R, routeAt, LEN, blocked: city.blocked, gates: () => gates.map((g) => ({ k: g.k, d: g.d, x: g.x, y: g.y, state: g.state })),
   obstacles: () => ({ cones: cones.filter((c) => !c.hit).map((c) => [c.x, c.y]), puddles: puddles.map((p) => [p.x, p.y, p.r]), pigeons: pigeons.filter((p) => p.z < 0.6 && p.g.visible).map((p) => [p.x, p.y]), bikes: bikes.filter((b) => b.d >= 0 && !b.hit).map((b) => [b.x, b.y]) }),

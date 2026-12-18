@@ -1,4 +1,4 @@
-import {volume} from '../../shared/settings.js?v=12';
+import {volume} from '../../shared/settings.js?v=15';
 // Paesaggio sonoro locale. Il contesto nasce solo dal pulsante dell'audio.
 export function createAmbience() {
   let ctx, master, wind, shore, swell, spray, enabled=false, paused=false, suspendTimer;

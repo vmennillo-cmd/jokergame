@@ -1,5 +1,5 @@
 const defaults={
-  light:'dusk', sound:true, volume:75, nature:true, quality:'auto', sensitivity:100,
+  light:'dusk', sound:true, volume:75, music:true, nature:true, quality:'auto', sensitivity:100,
   camera:!matchMedia('(prefers-reduced-motion: reduce)').matches, hints:true
 };
 export const prefs={...defaults};
@@ -31,6 +31,7 @@ export function settings(){
       <header><h2 id="settingsTitle">Impostazioni</h2><button aria-label="Chiudi" autofocus>×</button></header>
       <fieldset><legend>Audio</legend>
         ${toggle('sound','Suoni di gioco')}${range('volume','Volume',0,100)}
+        ${toggle('music','Musica di sottofondo')}
         ${toggle('nature','Suoni della natura al lago')}
       </fieldset>
       <fieldset><legend>Schermo e comandi</legend>

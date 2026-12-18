@@ -1,7 +1,7 @@
 import {splashes} from './splashes.js';
 import * as T from '../../shared/three.module.min.js';
 import {floorY,shore,trail,PIER} from './terrain.js?v=12';
-import {footfall} from '../../shared/sound.js?v=13';
+import {footfall} from '../../shared/sound.js?v=15';
 
 // Fasi ricavate dalle quote dei quattro metacarpi/metatarsi nel GLB.
 // [fotogramma di appoggio, lato, posizione lungo l'asse del cane, accento]

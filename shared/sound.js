@@ -1,4 +1,4 @@
-import {volume} from './settings.js?v=12';
+import {volume} from './settings.js?v=15';
 let ctx,bus,noise;
 const voices=new Set();
 export function unlock(){
@@ -11,11 +11,12 @@ export function unlock(){
       const a=noise.getChannelData(0);
       for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1;
     }
+    if(recording)decodeBark();
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }catch{}
 }
 addEventListener('preferences',()=>{if(bus)bus.gain.setTargetAtTime(volume(),ctx.currentTime,.01)});
-export function silence(){for(const source of voices)source.stop();voices.clear()}
+export function silence(){for(const source of voices)if(source.buffer!==null)source.stop();voices.clear()}
 function play(source,start,duration){
   voices.add(source);source.onended=()=>voices.delete(source);
   source.start(start);source.stop(start+duration);
@@ -43,25 +44,32 @@ export function landing(){
     n.connect(f).connect(envelope(t,.22,.46));play(n,t,.22);
   }
 }
-// Due richiami sintetici con attacco rumoroso e risonanze della bocca.
+// Registrazione di Joker, con i due attacchi sincronizzati alla mandibola.
+let recording;
+export function prepareBark(){
+  recording??=fetch(new URL('../assets/audio/joker.wav',import.meta.url))
+    .then(r=>r.arrayBuffer()).catch(()=>null);
+}
+let decoded;
+function decodeBark(){
+  decoded??=recording.then(data=>data&&ctx.decodeAudioData(data)).catch(()=>null);
+}
 export function bark(second){
   if(!bus||!volume())return;
-  const t=ctx.currentTime,d=second?.33:.27;
-  const throat=ctx.createOscillator(),breath=ctx.createBufferSource(),mix=ctx.createGain();
-  throat.type='sawtooth';breath.buffer=noise;
-  const pitch=second?300:352;
-  throat.frequency.setValueCurveAtTime([145,pitch,pitch*.92,pitch*.69,165,129,90],t,d);
-  throat.connect(mix);
-  const air=ctx.createGain();air.gain.value=.32;
-  breath.connect(air).connect(mix);
-  for(const [hz,q,level] of [[635,2,.61],[1270,3,.44],[2480,4,.27],[3700,4,.16]]){
-    const f=ctx.createBiquadFilter(),amp=ctx.createGain();
-    f.type='bandpass';f.Q.value=q;
-    f.frequency.setValueAtTime(hz,t);f.frequency.exponentialRampToValueAtTime(hz*.65,t+d);
-    amp.gain.setValueCurveAtTime([0,level,level*.93,level*.6,level*.23,0],t,d);
-    mix.connect(f).connect(amp).connect(bus);
-  }
-  play(throat,t,d);play(breath,t,d);
+  prepareBark();
+  decodeBark();
+  const source=ctx.createBufferSource();
+  voices.add(source);
+  decoded.then(buffer=>{
+    if(!buffer||!voices.has(source)){voices.delete(source);return}
+    source.buffer=buffer;
+    const gain=ctx.createGain(),t=ctx.currentTime;
+    gain.gain.setValueAtTime(.77,t);
+    if(!second)gain.gain.setTargetAtTime(0,t+.26,.035);
+    source.connect(gain).connect(bus);
+    source.onended=()=>voices.delete(source);
+    source.start(t,second?.4:0,second?.525:.39);
+  });
 }
 
 // Appoggio dei cuscinetti, fruscio e risonanza del tavolato. La coppia

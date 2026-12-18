@@ -3,8 +3,8 @@ const poll=controller();
 function padFrame(){poll();requestAnimationFrame(padFrame)}
 requestAnimationFrame(padFrame);
 import {MEDAL,getBest,medalFor} from './medals.js';
-import {settings,change,prefs,volume} from './settings.js?v=12';
-import {chime} from './sound.js?v=12';
+import {settings,change,prefs,volume} from './settings.js?v=15';
+import {chime} from './sound.js?v=15';
 
 const games=[
   ['passeggiata','Passeggiata','Esplora il Lago delle Ginestre','∞','#d5eddf'],

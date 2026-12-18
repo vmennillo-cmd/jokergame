@@ -30,7 +30,7 @@
   <div class="gameName">Caserta · Senza limiti</div>
   <h1>Passeggiata</h1>
   <p>Segui la pista blu da via Verdi al Macrico oppure esplora liberamente le strade di Caserta.</p>
-  <div class="instruction"><span>Muoviti</span><b class="keyboard">Frecce o WASD</b><b class="finger">Trascina il dito</b></div>
+  <div class="instruction"><span>Muoviti</span><b class="keyboard">WASD · Vista col mouse</b><b class="finger">Sinistra · Vista a destra</b></div>
   <div class="acts"><button class="go" id="go">Inizia</button><a class="menu" href="./">Lago</a><a class="menu" href="../../">Menu</a></div>
 </div></div>
 <div id="err">Non riesco ad avviare il gioco. Prova a ricaricare la pagina. <a class="menu" href="../../">Tutti i giochi</a></div>
@@ -38,15 +38,15 @@
 
 <script type="module">
 import { createJoker } from '../../shared/dog.js?v=12';
-import { createStage, lowEnd } from '../../shared/stage.js?v=12';
-import { createControls, bindTouch } from '../../shared/controls.js?v=14';
-import { createWalker } from '../../shared/walker.js';
+import { createStage, lowEnd } from '../../shared/stage.js?v=15';
+import { createControls, bindTouch } from '../../shared/controls.js?v=15';
+import { createWalker } from '../../shared/walker.js?v=15';
 import { buildCity } from '../../shared/city3d.js?v=14';
 import CITY from '../../shared/city.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
-const walk = createWalker(camera, { dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
+const walk = createWalker(camera, { controls:ctl, dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
 const button = $('go'), caption = button.textContent;
@@ -94,7 +94,7 @@ function step(dt, draw = true) {
     renderer.render(scene, camera);
   }
 }
-import { runGame } from '../../shared/session.js?v=14';
+import { runGame } from '../../shared/session.js?v=15';
 const session=runGame({action(hit){if(hit(0))$('back').click()},step,controls:ctl,active:()=>playing,restart:start,title:'Passeggiata'});
 window.__n = () => scene.children.filter((o) => o.isInstancedMesh).map((o) => o.count);
 window.__g = { step, renderer, scene, camera, agents: city.agents, inp: ctl.inp, route: CITY.route, st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, walked, street: street.textContent, tris: renderer.info.render.triangles, calls: renderer.info.render.calls }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };

@@ -37,6 +37,12 @@ L’ingranaggio sulla home e il pulsante Impostazioni in pausa aprono lo stesso 
 
 In Corsa usa Salta o la barra spaziatrice per superare i coni da 22 cm e le pozzanghere. Puoi tenere il joystick premuto. Evita bici e piccioni. Le medaglie e i record di ogni gioco restano sul dispositivo.
 
+## Visuale e musica
+
+Nei minigiochi e nella passeggiata urbana muoviti a sinistra e trascina a destra per guardarti intorno. Pizzica a destra per lo zoom e fai doppio tocco per tornare dietro Joker. Su PC usa il mouse, la rotella e C. Con il controller usa la levetta destra e premi la sinistra per ricentrare la vista. Al lago resta disponibile il pulsante bussola.
+
+La musica originale si ripete durante il gioco e si ferma in pausa. Puoi disattivarla in Impostazioni senza togliere la voce di Joker.
+
 ## Controller Bluetooth o USB
 
 Collega il controller al dispositivo e apri il gioco su HTTPS o localhost. Premi e rilascia un tasto per farlo riconoscere dal browser. Serve un controller esposto dalla Gamepad API con mappatura standard. Per sbloccare l'audio alcuni browser richiedono anche un tocco sullo schermo.
@@ -58,8 +64,8 @@ Un paesaggio originale ispirato agli Appennini. Il percorso storico resta raggiu
 - Cammina con WASD o le frecce. Trascina per ruotare la visuale, usa la rotella per lo zoom, Q ed E per ruotare, C per tornare dietro Joker e Maiusc per correre. Il pulsante Corri mantiene l’andatura fino a un secondo tocco.
 - Sul telefono trascina a sinistra dello schermo per muoverti. A destra ruota la vista. Allarga o avvicina due dita sul lato destro per lo zoom.
 - Il pulsante della mappa o il tasto M permettono di spostarti fra cinque luoghi. Il contatore somma i metri percorsi da Joker ed esclude gli spostamenti tramite mappa.
-- Spazio per saltare e B per abbaiare. Le due animazioni sono realizzate a mano in Blender. L’abbaio è sintetizzato nel browser.
-- F fa annusare il terreno. Premi 1 per Pipì o 2 per Cacca. I due pulsanti sono disponibili con Joker 4 e Classico. La camera mostra il profilo e torna da sola, salvo rotazione manuale o preferenza di movimento ridotto. La posa dura 3,8 o 4,8 secondi. Il cane riparte con i comandi di movimento. I gesti sono animati a mano senza filmati specifici e senza lasciare residui a terra.
+- Spazio per saltare e B per abbaiare. Le due animazioni sono realizzate a mano in Blender. I due abbai provengono dalla registrazione di Joker, isolati e filtrati in assets/audio/joker.wav.
+- F fa annusare il terreno. Premi 1 per Pipì o 2 per Cacca. I due pulsanti sono disponibili con Joker 4 e Classico. La camera mostra il profilo e torna da sola, salvo rotazione manuale o preferenza di movimento ridotto. La posa dura 3,8 o 4,8 secondi. Il cane riparte con i comandi di movimento. Il getto segue una parabola. Le tracce sul terreno svaniscono dopo 36 secondi o cambiando destinazione.
 - H nasconde i comandi per una foto. Tocca lo schermo o premi di nuovo H per ripristinarli. L’altoparlante attiva il paesaggio sonoro sintetizzato nel browser.
 - In Joker in 3D puoi rivedere le due animazioni in ciclo, ruotare il cane e mettere in pausa. Apri joker.html#pipi o joker.html#cacca. Il confronto storico Prima mantiene le sue animazioni originali.
 

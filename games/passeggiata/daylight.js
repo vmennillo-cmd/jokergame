@@ -1,5 +1,5 @@
 import * as T from '../../shared/three.module.min.js';
-import {prefs} from '../../shared/settings.js?v=12';
+import {prefs} from '../../shared/settings.js?v=15';
 
 // Il disco solare, le ombre e il riflesso sull'acqua condividono la direzione.
 // I valori sono impostazioni di scena e non dipendono dall'orologio reale.

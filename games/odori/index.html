@@ -42,7 +42,7 @@
   <div class="gameName">Caserta · 5 minuti</div>
   <h1>Caccia agli odori</h1>
   <p>Segui il naso di Joker per trovare 5 oggetti. Se perdi la traccia, annusa per far comparire la freccia.</p>
-  <div class="instruction"><span>Muoviti</span><b class="keyboard">Frecce o WASD</b><b class="finger">Trascina il dito</b></div>
+  <div class="instruction"><span>Muoviti</span><b class="keyboard">WASD · Vista col mouse</b><b class="finger">Sinistra · Vista a destra</b></div>
   <div class="instruction"><span>Annusa</span><b class="keyboard">Spazio</b><b class="finger">Tocca «Annusa»</b></div>
   <div class="medals" id="targets"></div>
   <div class="acts"><button class="go" id="go">Cerca</button><a class="menu" href="../../">Menu</a></div>
@@ -57,20 +57,20 @@
 <div id="err">Non riesco ad avviare il gioco. Prova a ricaricare la pagina. <a class="menu" href="../../">Tutti i giochi</a></div>
 
 <script type="module">
-import {chime} from "../../shared/sound.js?v=12";
+import {chime} from "../../shared/sound.js?v=15";
 import * as THREE from '../../shared/three.module.min.js';
 import { prop } from '../../shared/props.js';
 import { createJoker } from '../../shared/dog.js?v=12';
-import { createStage, lowEnd } from '../../shared/stage.js?v=12';
-import { createControls,bindTouch } from '../../shared/controls.js?v=14';
-import { createWalker } from '../../shared/walker.js';
+import { createStage, lowEnd } from '../../shared/stage.js?v=15';
+import { createControls,bindTouch } from '../../shared/controls.js?v=15';
+import { createWalker } from '../../shared/walker.js?v=15';
 import { buildCity } from '../../shared/city3d.js?v=14';
 import CITY from '../../shared/city.js';
 import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [90, 420], far: 600, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
-const walk = createWalker(camera, { maxV: 7, dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
+const walk = createWalker(camera, { controls:ctl, maxV: 7, dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
 const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
 const button = $('go'), caption = button.textContent;
@@ -263,7 +263,7 @@ function step(dt, draw = true) {
   }
 }
 pickSources(); setSource(0); walk.face(startH);
-import { runGame } from '../../shared/session.js?v=14';
+import { runGame } from '../../shared/session.js?v=15';
 const session=runGame({action(hit){if(hit(0)||hit(6))doSniff()},step,controls:ctl,active:()=>playing,restart:start,title:'Caccia agli odori'});
 window.__g = { step, renderer, inp: ctl.inp, start, blocked: city.blocked, cell: (x, y) => { const c = cellOf(x, y); return c < 0 ? null : [walkable[c], field[c]]; }, tp: (x, y) => { px = x; py = y; }, sniff: doSniff, hint: () => hint(px, py), src: () => src && { x: src.x, y: src.y },
   st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, got, time, playing, sniffs, hintT, cool, street: street.textContent }) };

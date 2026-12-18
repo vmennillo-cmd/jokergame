@@ -1,17 +1,18 @@
 import {pad} from '../../shared/gamepad.js';
-import {bindTouch} from '../../shared/controls.js?v=14';
-import {prefs,change,volume} from '../../shared/settings.js?v=12';
-import {unlock,silence,bark,landing,breath,whistle} from '../../shared/sound.js?v=13';
-import {makeWorld} from './world.js?v=13';
+import {bindTouch} from '../../shared/controls.js?v=15';
+import {prefs,change,volume} from '../../shared/settings.js?v=15';
+import {prepareBark,unlock,silence,bark,landing,breath,whistle} from '../../shared/sound.js?v=15';
+import {makeWorld} from './world.js?v=15';
 import {stops} from './scenery.js?v=12';
 import {clamp,smooth,shore,floorY,outer,trail,PIER} from './terrain.js?v=12';
-import {createAmbience} from './ambience.js?v=12';
-import {runGame} from '../../shared/session.js?v=14';
+import {createAmbience} from './ambience.js?v=15';
+import {runGame} from '../../shared/session.js?v=15';
 
 const $=id=>document.getElementById(id);
 const {abs,sin,cos,hypot,atan2,PI}=Math;
 const canvas=$('c'),map=$('map'),ambience=createAmbience();
 $('city').search=location.search;
+prepareBark();
 const world=await makeWorld(canvas).catch(error=>{$('err').style.display='grid';throw error});
 const keys=new Set(),pointers=new Map(),inp={x:0,y:0};
 let exertion=0,nextBreath=0;
