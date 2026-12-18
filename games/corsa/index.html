@@ -75,14 +75,15 @@ import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=15';
 import { createControls,bindTouch } from '../../shared/controls.js?v=15';
 import { createWalker } from '../../shared/walker.js?v=15';
-import { buildCity } from '../../shared/city3d.js?v=11';
+import { buildCity } from '../../shared/city3d.js?v=14';
+import { createCyclist, createShadows, pigeonParts } from '../../shared/caserta/figures.js?v=14';
 import CITY from '../../shared/city.js';
 import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
 const ctl = createControls($('c'), $('stick'), $('knob'));
 const walk = createWalker(camera, { controls:ctl, maxV: 8, dist: 3.05, height: 1.57, look: 0.39, minDist: 1.5 });
-const city = buildCity(scene, CITY), [BX0, BX1, BY0, BY1] = city.box;
+const city = buildCity(scene, CITY, { cyclists: false, pigeons: false }), [BX0, BX1, BY0, BY1] = city.box;
 const mctx = $('map').getContext('2d');
 const button = $('go'), caption = button.textContent;
 button.disabled = true;
@@ -159,15 +160,15 @@ const nearGate = (d) => gates.some((g) => Math.abs(g.d - d) < 18) || d < 60;
 const puddleMat = new THREE.MeshStandardMaterial({ color: 0x5b7f96, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.85 });
 const puddleGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
 const coneGeo = (() => { const c = new THREE.ConeGeometry(0.22, 0.62, 12).translate(0, 0.31, 0); return c; })(), coneMat = M(0xf07a22), stripeGeo = new THREE.CylinderGeometry(0.135, 0.165, 0.1, 12).translate(0, 0.33, 0), stripeMat = M(0xffffff);
-const pigeonBody = new THREE.SphereGeometry(0.11, 10, 6).scale(1, 0.85, 1.6), pigeonHead = new THREE.SphereGeometry(0.06, 8, 6), wingGeo = new THREE.BoxGeometry(0.28, 0.015, 0.14).translate(0.14, 0, 0);
-const pigeonMat = M(0x8a8f99), neckMat = M(0x4f6f6a);
+const pigeonBody = new THREE.SphereGeometry(0.11, 10, 6).scale(1, 0.85, 1.6), pigeonHead = new THREE.SphereGeometry(0.06, 8, 6), wingGeo = pigeonParts().wing;
+const pigeonMat = M(0x8a8f99, { side: THREE.DoubleSide }), neckMat = M(0x4f6f6a);
 const puddles = [], cones = [], pigeons = [];
 const NFLOCK = 5;
-for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(puddleGeo, puddleMat); m.position.y = 0.08; scene.add(m); puddles.push({ m, x: 0, y: 0, r: 1, in: false }); }
+for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(puddleGeo, puddleMat); scene.add(m); puddles.push({ m, x: 0, y: 0, r: 1, in: false }); }
 for (let i = 0; i < 8; i++) { const g = new THREE.Group(), c = new THREE.Mesh(coneGeo, coneMat); c.castShadow = true; g.add(c, new THREE.Mesh(stripeGeo, stripeMat)); scene.add(g); cones.push({ g, x: 0, y: 0, hit: false, fall: 0 }); }
 for (let i = 0; i < NFLOCK; i++) for (let j = 0; j < 4; j++) {
   const g = new THREE.Group(), b = new THREE.Mesh(pigeonBody, pigeonMat), h = new THREE.Mesh(pigeonHead, neckMat), wl = new THREE.Mesh(wingGeo, pigeonMat), wr = new THREE.Mesh(wingGeo, pigeonMat);
-  b.position.y = 0.14; h.position.set(0, 0.25, 0.15); wl.position.set(0.06, 0.17, 0); wr.position.set(-0.06, 0.17, 0); wr.rotation.y = Math.PI; g.add(b, h, wl, wr); scene.add(g);
+  b.position.y = 0.14; h.position.set(0, 0.25, 0.15); wl.position.set(0.06, 0.17, 0); wr.position.set(-0.06, 0.17, 0); wr.scale.x = -1; g.add(b, h, wl, wr); scene.add(g);
   pigeons.push({ g, wl, wr, flock: i, x: 0, y: 0, z: 0, vx: 0, vy: 0, fly: -1, hit: false });
 }
 prop('cono', model => {
@@ -191,30 +192,22 @@ function placeObstacles() {
     used.push(d);
     const [x, y, ux, uy] = routeAt(d), off = (rnd() * 2 - 1) * side; return [x - uy * off, y + ux * off, d, ux, uy]; } return null; };
   const span = (LEN - 120) / puddles.length;
-  puddles.forEach((p, i) => { const s = spot(80 + i * span, 80 + (i + 1) * span, 1.2); if (!s) { p.m.visible = false; p.x = 1e9; return; } p.x = s[0]; p.y = s[1]; p.r = 1.1 + rnd() * 0.7; p.in = false; p.m.visible = true; p.m.position.set(p.x, 0.08, -p.y); p.m.scale.set(p.r, 1, p.r * (0.7 + rnd() * 0.3)); p.m.rotation.y = rnd() * 3; });
+  puddles.forEach((p, i) => { const s = spot(80 + i * span, 80 + (i + 1) * span, 1.2); if (!s) { p.m.visible = false; p.x = 1e9; return; } p.x = s[0]; p.y = s[1]; p.r = 1.1 + rnd() * 0.7; p.in = false; p.m.visible = true; p.m.position.set(p.x, 0.09, -p.y); p.m.scale.set(p.r, 1, p.r * (0.7 + rnd() * 0.3)); p.m.rotation.y = rnd() * 3; });
   const cspan = (LEN - 120) / cones.length;
-  cones.forEach((c, i) => { const s = spot(80 + i * cspan, 80 + (i + 1) * cspan, 1.8); c.hit = false; c.fall = 0; if (!s) { c.g.visible = false; c.x = 1e9; return; } c.x = s[0]; c.y = s[1]; c.g.visible = true; at(c.g, c.x, c.y, rnd() * 6); c.g.rotation.x = 0; });
+  cones.forEach((c, i) => { const s = spot(80 + i * cspan, 80 + (i + 1) * cspan, 1.8); c.hit = false; c.fall = 0; if (!s) { c.g.visible = false; c.x = 1e9; return; } c.x = s[0]; c.y = s[1]; c.g.visible = true; at(c.g, c.x, c.y, rnd() * 6); c.z = c.g.position.y = city.surface(c.x, c.y); c.g.rotation.x = 0; });
   const fspan = (LEN - 120) / NFLOCK, flocks = [];
   for (let i = 0; i < NFLOCK; i++) flocks.push(spot(80 + i * fspan, 80 + (i + 1) * fspan, 0.6));
   pigeons.forEach((p) => { const s = flocks[p.flock]; p.fly = -1; p.hit = false; if (!s) { p.g.visible = false; p.x = 1e9; return; }
-    p.x = s[0] + (rnd() - 0.5) * 2.2; p.y = s[1] + (rnd() - 0.5) * 2.2; p.z = 0; p.g.visible = true; at(p.g, p.x, p.y, rnd() * 6); p.wl.rotation.z = p.wr.rotation.z = 0; });
+    p.x = s[0] + (rnd() - 0.5) * 2.2; p.y = s[1] + (rnd() - 0.5) * 2.2; p.z = 0; p.g.visible = true; at(p.g, p.x, p.y, rnd() * 6); p.h = p.g.position.y = city.surface(p.x, p.y); p.wl.rotation.z = p.wr.rotation.z = 0; });
 }
 
 // ---------------- bici contromano ----------------
-const bikes = [], BIKE_V = 5.5, wheelGeo = new THREE.TorusGeometry(0.33, 0.035, 6, 20).rotateY(Math.PI / 2), tubeGeo = new THREE.BoxGeometry(0.05, 0.05, 1);
-const SHIRT = [0xc94f4f, 0x2f5d8a, 0x3f7a57, 0xd9a441, 0x6b5b95, 0xe8e3d6];
-for (let i = 0; i < 3; i++) {
-  const g = new THREE.Group(), dark = M(0x1d1f22), frame = M(SHIRT[(i + 2) % SHIRT.length]);
-  for (const z of [0.52, -0.52]) { const w = new THREE.Mesh(wheelGeo, dark); w.position.set(0, 0.35, z); g.add(w); }
-  const top = new THREE.Mesh(tubeGeo, frame); top.position.set(0, 0.72, 0); top.scale.z = 0.95; g.add(top);
-  const down = new THREE.Mesh(tubeGeo, frame); down.position.set(0, 0.52, 0.12); down.scale.z = 0.8; down.rotation.x = 0.55; g.add(down);
-  const bar = new THREE.Mesh(tubeGeo, dark); bar.position.set(0, 0.95, 0.46); bar.rotation.y = Math.PI / 2; bar.scale.z = 0.5; g.add(bar);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.62, 0.26), M(SHIRT[i % SHIRT.length])); torso.position.set(0, 1.3, 0.05); torso.rotation.x = 0.45; torso.castShadow = true; g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), M(0xd9b08c)); head.position.set(0, 1.72, 0.25); g.add(head);
-  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0xf2f0ea)); helm.position.set(0, 1.76, 0.25); g.add(helm);
-  for (const s of [0.12, -0.12]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.7, 0.14), M(0x3a4250)); leg.position.set(s, 0.78, -0.05); g.add(leg); }
-  g.visible = false; scene.add(g); bikes.push({ g, d: -1, off: 0, x: 0, y: 0, hit: false, wob: 0 });
+const bikes = [], BIKE_V = 5.5;
+for (const [shirt, frame] of [[0xc94f4f, 0x3f7a57], [0x2f5d8a, 0xd9a441], [0x3f7a57, 0x6b5b95]]) {
+  const c = createCyclist(shirt, frame), g = c.group;
+  g.visible = false; scene.add(g); bikes.push({ g, ride: c.ride, d: -1, off: 0, x: 0, y: 0, hit: false, wob: 0 });
 }
+const shades = createShadows(scene, bikes.length + cones.length + pigeons.length); // ombre a terra degli ostacoli, visibili anche da lontano
 function spawnBikes(prog, force, dt = 0) {
   for (const b of bikes) {
     if (b.d >= 0 && b.d > prog - 50 && b.d > 0) continue;              // ancora davanti o appena passata
@@ -274,7 +267,7 @@ function finish(late) {
 }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
 // rimette Joker sulla pista dove era arrivato, non più avanti
-$('back').addEventListener('click', () => { const [x, y, ux, uy] = routeAt(prog); px = x; py = y; walk.face(heading(ux, uy)); });
+bindTouch($('back'), () => { const [x, y, ux, uy] = routeAt(prog); px = x; py = y; walk.face(heading(ux, uy)); });
 function bump(kind) { if (!running) return; const [p, s, txt] = HIT[kind]; time += p; hitPen += p; hits++; kinds[kind] = (kinds[kind] || 0) + 1; stun = s; walk.speed = 0; say(txt); }
 
 function step(dt, draw = true) {
@@ -297,7 +290,7 @@ function step(dt, draw = true) {
   const h = walk.heading;
   // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
   const mx = Math.sin(h) * walk.speed * dt, my = -Math.cos(h) * walk.speed * dt;
-  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  const to = city.move(px, py, mx, my); px = to[0]; py = to[1]; if (to[2]) walk.speed *= 0.5;
   px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
   const off = project(px, py, prog); prog = Math.max(prog - 60, off[0]);
   if (running) {
@@ -314,22 +307,24 @@ function step(dt, draw = true) {
     for (const b of bikes) if (b.d >= 0 && !b.hit && Math.hypot(b.x - px, b.y - py) < 0.95) { b.hit = true; b.wob = 1; bump('bike'); }
   }
   // movimento degli ostacoli
-  for (const c of cones) if (c.hit && c.fall < 1) { c.fall = Math.min(1, c.fall + dt * 4); c.x += Math.sin(c.dir) * dt * 3 * (1 - c.fall); c.y -= Math.cos(c.dir) * dt * 3 * (1 - c.fall); at(c.g, c.x, c.y, c.dir); c.g.rotation.x = c.fall * 1.5; c.g.position.y = 0.12 * c.fall; }
+  for (const c of cones) if (c.hit && c.fall < 1) { c.fall = Math.min(1, c.fall + dt * 4); c.x += Math.sin(c.dir) * dt * 3 * (1 - c.fall); c.y -= Math.cos(c.dir) * dt * 3 * (1 - c.fall); at(c.g, c.x, c.y, c.dir); c.g.rotation.x = c.fall * 1.5; c.g.position.y = c.z + 0.12 * c.fall; }
   for (const p of pigeons) { if (!p.g.visible) continue;
     if (p.bird) {
       // Mantieni l'animazione delle ali solo durante il decollo.
       p.wl.visible = p.wr.visible = p.fly >= 0;
-      p.bird.rotation.x = p.fly >= 0 ? -.32 : .035 * Math.sin(t * 6 + p.x);
+      // a terra: beccate a gruppi e pause, sfalsate da un piccione all'altro
+      const peck = Math.max(0, Math.sin(t * 7 + p.x * 5)) * (Math.sin(t * .9 + p.y * 3) > 0 ? 1 : 0);
+      p.bird.rotation.x = p.fly >= 0 ? -.5 * Math.min(1, p.fly / .3) : .42 * peck;
     }
     if (p.fly < 0 && Math.hypot(p.x - px, p.y - py) < 5.2 && walk.speed > 1) { p.fly = 0; const a = Math.atan2(p.y - py, p.x - px) + (rnd() - 0.5); p.vx = Math.cos(a) * 3; p.vy = Math.sin(a) * 3; }
-    if (p.fly >= 0) { p.fly += dt; if (p.fly > 0.38) { p.z += dt * 2.6; p.x += p.vx * dt; p.y += p.vy * dt; } p.wl.rotation.z = Math.sin(t * 40) * 0.9; p.wr.rotation.z = -p.wl.rotation.z;
-      if (p.z > 14) p.g.visible = false; at(p.g, p.x, p.y, Math.atan2(p.vx, -p.vy)); p.g.position.y = p.z; }
+    if (p.fly >= 0) { p.fly += dt; if (p.fly > 0.38) { p.z += dt * 2.6; p.x += p.vx * dt; p.y += p.vy * dt; } p.wl.rotation.z = 0.2 + Math.sin(t * 40 + p.x) * 0.95; p.wr.rotation.z = -p.wl.rotation.z;
+      if (p.z > 14) p.g.visible = false; at(p.g, p.x, p.y, Math.atan2(p.vx, -p.vy)); p.g.position.y = p.h + p.z; }
     else { p.g.children[1].position.y = 0.25 + 0.03 * Math.sin(t * 6 + p.x); } }
   if (playing) spawnBikes(prog, false, dt);
   for (const b of bikes) { if (b.d < 0) continue; b.d -= BIKE_V * dt; if (b.d < 0) { b.d = -1; b.g.visible = false; continue; }
     const [x, y, ux, uy] = routeAt(b.d); b.x = x - uy * b.off; b.y = y + ux * b.off; b.wob = Math.max(0, b.wob - dt);
     if (playing && !b.rang && !b.hit && b.d > prog && b.d - prog < 35) { b.rang = true; say('Drin drin! Bici', 1); }
-    at(b.g, b.x, b.y, heading(-ux, -uy)); b.g.rotation.z = Math.sin(t * 18) * 0.25 * b.wob; }
+    at(b.g, b.x, b.y, heading(-ux, -uy)); b.ride(BIKE_V * dt); b.g.rotation.z = Math.sin(t * 18) * 0.25 * b.wob; }
   for (const g of gates) if (g.state === 0 && g === nextGate()) g.mat.color.setHex(0.5 + 0.5 * Math.sin(t * 5) > 0.5 ? 0xffe36a : 0xffffff);
   panT = Math.max(0, panT - dt);
   const real = walk.speed;
@@ -349,14 +344,19 @@ function step(dt, draw = true) {
     city.drawMap(mctx, px, py, h, (g, toMap) => { g.lineWidth = 2;
       for (const gt of gates) { const [x, y] = toMap(gt.x, gt.y); if (x < -10 || y < -10 || x > g.canvas.width + 10 || y > g.canvas.height + 10) continue;
         g.fillStyle = gt.state === 1 ? '#3f9a57' : gt.state === 2 ? '#c94f4f' : gt === ng ? '#f2c200' : '#fff'; g.strokeStyle = '#22302a'; g.fillRect(x - 7, y - 7, 14, 14); g.strokeRect(x - 7, y - 7, 14, 14); } });
-    city.updateTrees(performance.now()/1000,camera);
+    shades.clear();
+    for (const b of bikes) if (b.g.visible) shades.put(b.x, b.y, 0.7, 2.1, b.g.rotation.y);
+    for (const c of cones) if (c.g.visible) shades.put(c.x, c.y, 0.38, 0.38);
+    for (const p of pigeons) if (p.g.visible && p.fly < 0) shades.put(p.x, p.y, 0.4, 0.6, p.g.rotation.y);
+    shades.flush();
+    city.updateTrees(performance.now()/1000,camera,{x:px,y:py});
     renderer.render(scene, camera);
   }
 }
 placeObstacles(); walk.face(startH);
 import { runGame } from '../../shared/session.js?v=15';
 const session=runGame({action(hit){if(hit(0)||hit(2))jump()},step,controls:ctl,active:()=>playing,restart:start,title:'Corsa'});
-window.__g = { step, inp: ctl.inp, start, route: R, routeAt, LEN, blocked: city.blocked, gates: () => gates.map((g) => ({ k: g.k, d: g.d, x: g.x, y: g.y, state: g.state })),
+window.__g = { step, renderer, inp: ctl.inp, start, route: R, routeAt, LEN, blocked: city.blocked, gates: () => gates.map((g) => ({ k: g.k, d: g.d, x: g.x, y: g.y, state: g.state })),
   obstacles: () => ({ cones: cones.filter((c) => !c.hit).map((c) => [c.x, c.y]), puddles: puddles.map((p) => [p.x, p.y, p.r]), pigeons: pigeons.filter((p) => p.z < 0.6 && p.g.visible).map((p) => [p.x, p.y]), bikes: bikes.filter((b) => b.d >= 0 && !b.hit).map((b) => [b.x, b.y]) }),
   st: () => ({ paused:session.paused, leapTime, x: px, y: py, yaw: walk.camYaw, heading: walk.heading, time, prog, taken, missed, hits, hitPen, kinds, playing, running, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
 </script>

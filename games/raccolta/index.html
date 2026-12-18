@@ -52,9 +52,9 @@ import * as THREE from '../../shared/three.module.min.js';
 import { prop } from '../../shared/props.js';
 import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=15';
-import { createControls } from '../../shared/controls.js?v=15';
+import { createControls, bindTouch } from '../../shared/controls.js?v=15';
 import { createWalker } from '../../shared/walker.js?v=15';
-import { buildCity } from '../../shared/city3d.js?v=11';
+import { buildCity } from '../../shared/city3d.js?v=14';
 import CITY from '../../shared/city.js';
 import { getBest, setBest } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
@@ -89,7 +89,7 @@ const ringGeo = new THREE.RingGeometry(0.55, 0.75, 32).rotateX(-Math.PI / 2);
 const bones = [];
 for (let i = 0; i < N; i++) {
   const g = new THREE.Group(), b = new THREE.Mesh(boneGeo, boneMat); b.scale.setScalar(2.4); b.castShadow = true; b.position.y = 0.6;
-  g.add(b, new THREE.Mesh(beamGeo, beamMat), new THREE.Mesh(ringGeo, ringMat)); g.children[2].position.y = 0.03; scene.add(g);
+  g.add(b, new THREE.Mesh(beamGeo, beamMat), new THREE.Mesh(ringGeo, ringMat)); g.children[2].position.y = 0.09; scene.add(g); // sopra la pista (5 cm), il tracciato (7 cm) e il cordolo (8,5 cm)
   bones.push({ g, b, x: 0, y: 0, got: false });
 }
 prop('osso', model => {
@@ -113,7 +113,8 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 function placeBones() {
   bones.forEach((o, i) => {
     const d = 60 + (i + rnd() * 0.6) * (LEN - 70) / N, [x, y, ux, uy] = routeAt(d), side = rnd() < 0.5 ? 1 : -1;
-    let off = side * (1 + rnd() * 3.5); if (city.blocked(x - uy * off, y + ux * off)) off = 0;
+    let off = side * (1 + rnd() * 3.5); if (city.blocked(x - uy * off, y + ux * off) || city.near(x - uy * off, y + ux * off, 0.6)) off = 0;
+    for (let k = 0.5; k < Math.abs(off) + 0.5; k += 0.25) if (city.nearWall(x - uy * side * k, y + ux * side * k, 0.1)) { off = k < 1.8 ? 0 : side * (k - 0.8); break; } // mai dentro o dietro un muro o una siepe: dalla pista si deve vedere
     o.x = x - uy * off; o.y = y + ux * off; o.got = false; o.g.visible = true; o.g.position.set(o.x, 0, -o.y);
   });
 }
@@ -138,7 +139,7 @@ function finish(late) {
   $('best').textContent = (rec ? 'Nuovo record! ' : 'Record: ' + clock(best) + ' · ') + km; $('end').hidden = false; $('again').focus();
 }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
-$('back').addEventListener('click', () => { let best = 1e9, bi = 0; R.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
+bindTouch($('back'), () => { let best = 1e9, bi = 0; R.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
   const a = R[bi], b = R[Math.min(bi + 1, R.length - 1)]; px = a[0]; py = a[1]; walk.face(b !== a ? Math.atan2(b[0] - a[0], -(b[1] - a[1])) : walk.heading); });
 function nearest() { let best = null, bd = 1e9; for (const o of bones) if (!o.got) { const d = Math.hypot(o.x - px, o.y - py); if (d < bd) { bd = d; best = o; } } return best && { o: best, d: bd }; }
 
@@ -149,7 +150,7 @@ function step(dt, draw = true) {
   const heading = walk.heading;
   // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
   const mx = Math.sin(heading) * walk.speed * dt, my = -Math.cos(heading) * walk.speed * dt, ox = px, oy = py;
-  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  const to = city.move(px, py, mx, my); px = to[0]; py = to[1]; if (to[2]) walk.speed *= 0.5;
   px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
   const moved = Math.hypot(px - ox, py - oy), real = dt > 0 ? moved / dt : 0;
   if (playing) {
@@ -175,14 +176,14 @@ function step(dt, draw = true) {
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) msg.classList.remove('on'); }
     city.drawMap(mctx, px, py, heading, (g, toMap) => { g.fillStyle = '#f2c200'; g.strokeStyle = '#5a4500'; g.lineWidth = 2;
       for (const o of bones) if (!o.got) { const [x, y] = toMap(o.x, o.y); if (x < -8 || y < -8 || x > g.canvas.width + 8 || y > g.canvas.height + 8) continue; g.beginPath(); g.arc(x, y, 7, 0, 6.283); g.fill(); g.stroke(); } });
-    city.updateTrees(performance.now()/1000,camera);
+    city.updateTrees(performance.now()/1000,camera,{x:px,y:py});
     renderer.render(scene, camera);
   }
 }
 placeBones(); walk.face(startH);
 import { runGame } from '../../shared/session.js?v=15';
 const session=runGame({step,controls:ctl,active:()=>playing,restart:start,title:'Raccolta'});
-window.__g = { step, inp: ctl.inp, start, route: R, bones: () => bones.map((o) => ({ x: o.x, y: o.y, got: o.got })),
+window.__g = { step, renderer, inp: ctl.inp, start, route: R, bones: () => bones.map((o) => ({ x: o.x, y: o.y, got: o.got })),
   st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, got, time, walked, playing, street: street.textContent }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
 </script>
 </body>

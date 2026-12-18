@@ -10,11 +10,11 @@
   #dist { left:12px; top:max(12px,env(safe-area-inset-top)); }
   #street { left:0; right:0; margin-inline:auto; width:max-content; max-width:calc(100vw - 24px); bottom:max(16px,env(safe-area-inset-bottom)); }
   #map { position:fixed; right:12px; top:max(12px,env(safe-area-inset-top)); width:132px; height:132px; border-radius:14px; border:1px solid var(--line); background:#eef0e6; }
-  #home { position:fixed; right:12px; top:calc(max(12px,env(safe-area-inset-top)) + 192px); font-size:14px; font-weight:600; color:var(--ink); background:var(--glass); border:1px solid var(--line); border-radius:12px; min-height:44px; padding:12px; text-decoration:none; }
+  #home { position:fixed; left:66px; top:calc(max(12px,env(safe-area-inset-top)) + 55px); font-size:14px; font-weight:600; color:var(--ink); background:var(--glass); border:1px solid var(--line); border-radius:12px; min-height:44px; padding:12px; text-decoration:none; }
   #back { position:fixed; right:12px; top:calc(max(12px,env(safe-area-inset-top)) + 140px); font:inherit; font-size:14px; font-weight:600; color:var(--ink); background:var(--glass);
     border:1px solid var(--line); border-radius:12px; min-height:44px; padding:8px 12px; cursor:pointer; }
   #osm { position:fixed; left:12px; bottom:max(6px,env(safe-area-inset-bottom)); font-size:12px; color:var(--ink2); background:var(--glass); padding:2px 6px; border-radius:6px; }
-  @media (max-width:520px) { #map { width:104px; height:104px; } #back { top:calc(max(12px,env(safe-area-inset-top)) + 112px); } #home { top:calc(max(12px,env(safe-area-inset-top)) + 164px); } #osm { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 46px); } }
+  @media (max-width:520px) { #map { width:104px; height:104px; } #back { top:calc(max(12px,env(safe-area-inset-top)) + 112px); } #osm { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 46px); } }
 </style>
 </head>
 <body>
@@ -39,9 +39,9 @@
 <script type="module">
 import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=15';
-import { createControls } from '../../shared/controls.js?v=15';
+import { createControls, bindTouch } from '../../shared/controls.js?v=15';
 import { createWalker } from '../../shared/walker.js?v=15';
-import { buildCity } from '../../shared/city3d.js?v=11';
+import { buildCity } from '../../shared/city3d.js?v=14';
 import CITY from '../../shared/city.js';
 const $ = (id) => document.getElementById(id);
 const { renderer, scene, camera, follow } = createStage($('c'), { fog: [120, 520], far: 700, groundLight: 0x9a9a84 });
@@ -70,7 +70,7 @@ function start(){
   playing=true;$('start').hidden=true;
 }
 $('go').addEventListener('click',start);
-$('back').addEventListener('click', () => { let best = 1e9, bi = 0; CITY.route.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
+bindTouch($('back'), () => { let best = 1e9, bi = 0; CITY.route.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < best) { best = d; bi = i; } });
   const a = CITY.route[bi], b = CITY.route[Math.min(bi + 1, CITY.route.length - 1)]; px = a[0]; py = a[1]; walk.face(b !== a ? Math.atan2(b[0] - a[0], -(b[1] - a[1])) : walk.heading); });
 
 function step(dt, draw = true) {
@@ -79,7 +79,7 @@ function step(dt, draw = true) {
   const heading = walk.heading;
   // i muri fermano Joker ma lo lasciano scivolare lungo la facciata
   const mx = Math.sin(heading) * walk.speed * dt, my = -Math.cos(heading) * walk.speed * dt, ox = px, oy = py;
-  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  const to = city.move(px, py, mx, my); px = to[0]; py = to[1]; if (to[2]) walk.speed *= 0.5;
   px = Math.max(BX0 + 5, Math.min(BX1 - 5, px)); py = Math.max(BY0 + 5, Math.min(BY1 - 5, py));
   const moved = Math.hypot(px - ox, py - oy); walked += moved; const real = dt > 0 ? moved / dt : 0;
   joker.group.position.set(px, 0, -py); joker.group.rotation.y = heading;
@@ -90,14 +90,14 @@ function step(dt, draw = true) {
     nameT -= dt; if (nameT <= 0) { nameT = 0.3; const n = city.streetAt(px, py), pl = city.placeAt(px, py), txt = (n || lastStreet) + (pl ? ' · ' + pl : ''); if (n) lastStreet = n; if (txt !== street.textContent) street.textContent = txt; }
     dv.textContent = walked < 1000 ? Math.round(walked) + ' m' : (walked / 1000).toFixed(2).replace('.', ',') + ' km';
     city.drawMap(mctx, px, py, heading);
-    city.updateTrees(performance.now()/1000,camera);
+    city.updateTrees(performance.now()/1000,camera,{x:px,y:py});
     renderer.render(scene, camera);
   }
 }
 import { runGame } from '../../shared/session.js?v=15';
 const session=runGame({action(hit){if(hit(0))$('back').click()},step,controls:ctl,active:()=>playing,restart:start,title:'Passeggiata'});
 window.__n = () => scene.children.filter((o) => o.isInstancedMesh).map((o) => o.count);
-window.__g = { step, inp: ctl.inp, route: CITY.route, st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, walked, street: street.textContent, tris: renderer.info.render.triangles }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
+window.__g = { step, renderer, scene, camera, agents: city.agents, inp: ctl.inp, route: CITY.route, st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, walked, street: street.textContent, tris: renderer.info.render.triangles, calls: renderer.info.render.calls }), tp: (x, y, h) => { px = x; py = y; walk.face(h); } };
 </script>
 </body>
 </html>

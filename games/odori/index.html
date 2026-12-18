@@ -64,7 +64,7 @@ import { createJoker } from '../../shared/dog.js?v=12';
 import { createStage, lowEnd } from '../../shared/stage.js?v=15';
 import { createControls,bindTouch } from '../../shared/controls.js?v=15';
 import { createWalker } from '../../shared/walker.js?v=15';
-import { buildCity } from '../../shared/city3d.js?v=11';
+import { buildCity } from '../../shared/city3d.js?v=14';
 import CITY from '../../shared/city.js';
 import { medals } from '../../shared/medals.js';
 const $ = (id) => document.getElementById(id);
@@ -90,7 +90,7 @@ const MEDALS = medals('odori');                    // soglie in shared/medals.js
 // ---------------- quartiere: griglia di 2 m attorno alla partenza, per sapere dove si arriva a piedi ----------------
 const R0 = CITY.route[0], CELL = 2, HALF = 110, GW = HALF * 2, OX = R0[0] - HALF * CELL, OY = R0[1] - HALF * CELL;
 const walkable = new Uint8Array(GW * GW);
-for (let j = 0; j < GW; j++) for (let i = 0; i < GW; i++) { const x = OX + (i + 0.5) * CELL, y = OY + (j + 0.5) * CELL; walkable[j * GW + i] = city.blocked(x, y) || city.blocked(x - 1, y - 1) || city.blocked(x + 1, y - 1) || city.blocked(x - 1, y + 1) || city.blocked(x + 1, y + 1) || x < BX0 + 8 || x > BX1 - 8 || y < BY0 + 8 || y > BY1 - 8 ? 0 : 1; }
+for (let j = 0; j < GW; j++) for (let i = 0; i < GW; i++) { const x = OX + (i + 0.5) * CELL, y = OY + (j + 0.5) * CELL; walkable[j * GW + i] = city.blocked(x, y) || city.blocked(x - 1, y - 1) || city.blocked(x + 1, y - 1) || city.blocked(x - 1, y + 1) || city.blocked(x + 1, y + 1) || city.near(x, y, 0.7) || x < BX0 + 8 || x > BX1 - 8 || y < BY0 + 8 || y > BY1 - 8 ? 0 : 1; }
 const cellOf = (x, y) => { const i = Math.floor((x - OX) / CELL), j = Math.floor((y - OY) / CELL); return i < 0 || j < 0 || i >= GW || j >= GW ? -1 : j * GW + i; };
 const cx = (c) => OX + ((c % GW) + 0.5) * CELL, cy = (c) => OY + (Math.floor(c / GW) + 0.5) * CELL;
 // distanza a piedi (in celle) da una cella a tutte le altre
@@ -100,7 +100,7 @@ function flood(from) { const d = new Int32Array(GW * GW).fill(-1), q = new Int32
 const start0 = cellOf(R0[0], R0[1]), reach = flood(start0);
 // candidati: celle raggiungibili vicino a una via con nome, con un po' di spazio libero attorno
 const cand = [];
-for (let c = 0; c < GW * GW; c += 3) if (reach[c] > 0 && city.streetAt(cx(c), cy(c)) && walkable[c - 1] && walkable[c + 1] && walkable[c - GW] && walkable[c + GW]) cand.push(c);
+for (let c = 0; c < GW * GW; c += 3) if (reach[c] > 0 && city.streetAt(cx(c), cy(c)) && walkable[c - 1] && walkable[c + 1] && walkable[c - GW] && walkable[c + GW] && !city.nearWall(cx(c), cy(c), 0.5)) cand.push(c); // non dentro una siepe: l'oggetto non si vedrebbe
 
 // ---------------- odori: oggetto nascosto + scia di particelle ----------------
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -177,13 +177,16 @@ function setSource(k) {
   scent = order[k];
   showScent();
   src = srcList[k]; field = flood(src.c); item.position.set(src.x, 0, -src.y); item.visible = false; for (let i = 0; i < NP; i++) wispAge[i] = rnd() * 4; }
-// direzione a piedi verso l'odore: segue la distanza a piedi scendendo per qualche cella
-function hint(x, y) { let c = cellOf(x, y);
-  if (c >= 0 && field[c] < 0) { let b = -1; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const n = c + dj * GW + di; if (n >= 0 && n < GW * GW && field[n] >= 0 && (b < 0 || field[n] < field[b])) b = n; } c = b; } // Joker attaccato a un muro
-  if (c < 0) return Math.atan2(src.x - x, -(src.y - y));
-  if (field[c] < 4) return Math.atan2(src.x - x, -(src.y - y));
-  for (let s = 0; s < 3; s++) { let b = c; for (const n of [c - 1, c + 1, c - GW, c + GW]) if (n >= 0 && n < GW * GW && field[n] >= 0 && field[n] < field[b]) b = n; c = b; }
-  return Math.atan2(cx(c) - x, -(cy(c) - y)); }
+// vero se da (x, y) si arriva al centro della cella in linea retta, senza tagliare spigoli di muri e auto
+function straight(x, y, c) { const dx = cx(c) - x, dy = cy(c) - y, n = Math.ceil(Math.hypot(dx, dy) / 0.3); for (let k = 1; k < n; k++) if (city.blocked(x + dx * k / n, y + dy * k / n)) return false; return true; }
+// direzione a piedi verso l'odore: segue la distanza a piedi scendendo fino a 3 celle, finché la via è dritta
+function hint(x, y) { let c = cellOf(x, y); const to = (n) => Math.atan2(cx(n) - x, -(cy(n) - y));
+  if (c >= 0 && field[c] < 0) { let b = -1; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const n = c + dj * GW + di; if (n >= 0 && n < GW * GW && field[n] >= 0 && (b < 0 || field[n] < field[b]) && straight(x, y, n)) b = n; } if (b >= 0) return to(b); c = -1; } // Joker attaccato a un muro
+  if (c < 0 || (field[c] < 4 && straight(x, y, src.c))) return Math.atan2(src.x - x, -(src.y - y));
+  let aim = -1, first = c;
+  for (let s = 0, n = c; s < 3; s++) { let b = n; for (const q of [n - 1, n + 1, n - GW, n + GW]) if (q >= 0 && q < GW * GW && field[q] >= 0 && field[q] < field[b]) b = q; n = b; if (!s) first = n; if (straight(x, y, n)) aim = n; else break; }
+  if (aim < 0) aim = Math.hypot(cx(c) - x, cy(c) - y) > 0.3 ? c : first; // dietro uno spigolo: prima al centro della cella
+  return to(aim); }
 
 // ---------------- stato ----------------
 const startH = Math.atan2(CITY.route[1][0] - R0[0], -(CITY.route[1][1] - R0[1]));
@@ -220,7 +223,7 @@ function step(dt, draw = true) {
   const [ix, iy] = ctl.read(); walk.steer(dt, ix, iy, playing && sniff === 0);
   if (sniff > 0) walk.speed = 0;
   const h = walk.heading, mx = Math.sin(h) * walk.speed * dt, my = -Math.cos(h) * walk.speed * dt, ox = px, oy = py;
-  if (!city.blocked(px + mx, py + my)) { px += mx; py += my; } else if (!city.blocked(px + mx, py)) px += mx; else if (!city.blocked(px, py + my)) py += my; else walk.speed *= 0.5;
+  const to = city.move(px, py, mx, my); px = to[0]; py = to[1]; if (to[2]) walk.speed *= 0.5;
   // resta nel quartiere
   px = Math.max(OX + 4, Math.min(OX + GW * CELL - 4, px)); py = Math.max(OY + 4, Math.min(OY + GW * CELL - 4, py));
   const real = dt > 0 ? Math.hypot(px - ox, py - oy) / dt : 0;
@@ -255,14 +258,14 @@ function step(dt, draw = true) {
     sb.disabled = !playing || cool > 0; sv.textContent = sniff > 0 ? 'Joker annusa…' : hintT > 0 ? 'Di qua!' : cool > 0 ? 'Naso stanco ' + Math.ceil(cool) + ' s' : 'Annusa';
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) msg.classList.remove('on'); }
     city.drawMap(mctx, px, py, h, (g, toMap) => { const [a, b] = toMap(OX, OY), [e, f] = toMap(OX + GW * CELL, OY + GW * CELL); g.strokeStyle = 'rgba(201,79,79,.7)'; g.lineWidth = 3; g.strokeRect(a, f, e - a, b - f); });
-    city.updateTrees(performance.now()/1000,camera);
+    city.updateTrees(performance.now()/1000,camera,{x:px,y:py});
     renderer.render(scene, camera);
   }
 }
 pickSources(); setSource(0); walk.face(startH);
 import { runGame } from '../../shared/session.js?v=15';
 const session=runGame({action(hit){if(hit(0)||hit(6))doSniff()},step,controls:ctl,active:()=>playing,restart:start,title:'Caccia agli odori'});
-window.__g = { step, inp: ctl.inp, start, blocked: city.blocked, cell: (x, y) => { const c = cellOf(x, y); return c < 0 ? null : [walkable[c], field[c]]; }, tp: (x, y) => { px = x; py = y; }, sniff: doSniff, hint: () => hint(px, py), src: () => src && { x: src.x, y: src.y },
+window.__g = { step, renderer, inp: ctl.inp, start, blocked: city.blocked, cell: (x, y) => { const c = cellOf(x, y); return c < 0 ? null : [walkable[c], field[c]]; }, tp: (x, y) => { px = x; py = y; }, sniff: doSniff, hint: () => hint(px, py), src: () => src && { x: src.x, y: src.y },
   st: () => ({ paused:session.paused, x: px, y: py, yaw: walk.camYaw, got, time, playing, sniffs, hintT, cool, street: street.textContent }) };
 </script>
 </body>
