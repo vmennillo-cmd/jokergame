@@ -1,4 +1,4 @@
-import {resolution} from './settings.js?v=12';
+import {resolution} from './settings.js?v=15';
 // Scena comune a tutti i giochi: renderer, cielo, nebbia, luci, sole con ombra che segue Joker, camera che si adatta allo schermo.
 import * as THREE from './three.module.min.js';
 

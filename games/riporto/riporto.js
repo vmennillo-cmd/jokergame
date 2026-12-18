@@ -1,18 +1,18 @@
-import {chime} from '../../shared/sound.js?v=12';
+import {chime} from '../../shared/sound.js?v=15';
 import * as T from '../../shared/three.module.min.js';
 import {prop} from '../../shared/props.js';
 import {createJoker} from '../../shared/dog.js?v=12';
-import {createStage, lowEnd} from '../../shared/stage.js?v=12';
-import {createControls} from '../../shared/controls.js?v=14';
-import {createWalker} from '../../shared/walker.js';
+import {createStage, lowEnd} from '../../shared/stage.js?v=15';
+import {createControls} from '../../shared/controls.js?v=15';
+import {createWalker} from '../../shared/walker.js?v=15';
 import {getBest,setBest} from '../../shared/medals.js';
-import {runGame} from '../../shared/session.js?v=14';
+import {runGame} from '../../shared/session.js?v=15';
 import {park} from '../../shared/park.js';
 
 const $=id=>document.getElementById(id);
 const {renderer,scene,camera,follow,sun}=createStage($('c'),{far:215,groundLight:0xb0a484});
 const ctl=createControls($('c'),$('stick'),$('knob'));
-const walk=createWalker(camera,{dist:2.65,height:1.27,look:.54,minDist:2.47});
+const walk=createWalker(camera,{controls:ctl,dist:2.65,height:1.27,look:.54,minDist:2.47});
 const FIELD=30, HOME_R=1.3, ROUND=90, R=.045, G=9.8, BOOST=1.15, REFILL=4;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
 park(scene,lowEnd);
